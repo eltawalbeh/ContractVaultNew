@@ -1,0 +1,7 @@
+{
+  "description": "Displays a simple white page with a 5 × 5 pixel layout for users seeking a minimal visual canvas.",
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": true
+  }
+}
