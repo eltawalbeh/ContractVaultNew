@@ -42,7 +42,7 @@ export default function App(){
   const updateSection=<K extends 'provider'|'client'|'project'|'finance'|'terms'>(key:K,patch:Partial<ContractData[K]>)=>setData(prev=>({...prev,[key]:{...prev[key],...patch}}));
   const setAddon=(id:AddonId,patch:Partial<ContractData['addons'][AddonId]>)=>setData(prev=>({...prev,addons:{...prev.addons,[id]:{...prev.addons[id],...patch}}}));
   const setMilestone=(index:number,patch:Partial<ContractData['finance']['milestones'][number]>)=>setData(prev=>{
-    let ms=prev.finance.milestones.map((m,i)=>({...m,...(index===i?patch:{}),amount:undefined}));
+    let ms:ContractData['finance']['milestones']=prev.finance.milestones.map((m,i)=>({...m,...(index===i?patch:{}),amount:undefined}));
     if(patch.percent!==undefined)ms=rebalanceMilestones(ms,index,patch.percent);
     return {...prev,finance:{...prev.finance,milestones:ms}};
   });
