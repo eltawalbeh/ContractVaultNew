@@ -1,0 +1,16 @@
+const ts=require('typescript');
+const fs=require('node:fs');
+const path=require('node:path');
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+require.extensions['.ts']=function(mod,file){const output=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;mod._compile(output,file)};
+const {LANES,createDemoBundle,projectProgress,paymentOverview,canChangeRequestMove,createProjectFromSignedContract,nextTaskStatus,validateProjectName}=require(path.join(__dirname,'../src/projects/model.ts'));
+test('kanban has exactly four distinct status lanes',()=>assert.deepEqual(LANES.map(l=>l.id),['todo','in_progress','review','done']));
+test('sample board shows exact task progress',()=>{const b=createDemoBundle();assert.equal(b.tasks.length,4);assert.equal(projectProgress(b.tasks),25);assert.equal(projectProgress([]),0)});
+test('payments are summed by actual recorded status',()=>{const b=createDemoBundle();assert.deepEqual(paymentOverview(b.payments),{contracted:850,collected:340,outstanding:510})});
+test('payment ledger excludes cancelled entries',()=>assert.deepEqual(paymentOverview([{amount:50,status:'cancelled'},{amount:33.33,status:'due'}]),{contracted:33.33,collected:0,outstanding:33.33}));
+test('unsigned contracts cannot be activated',()=>assert.throws(()=>createProjectFromSignedContract({id:'a',status:'draft',reference:'R1',title:'Test',client:'C',currency:'JOD',budget:100}),/signed/));
+test('signed contract can activate a project',()=>{const p=createProjectFromSignedContract({id:'c',status:'signed',reference:'CV-01',title:'A Project',client:'C',currency:'JOD',budget:100.33});assert.equal(p.contractId,'c');assert.equal(p.budget,100.33);assert.equal(p.status,'active')});
+test('change request status transitions are restricted',()=>{assert.equal(canChangeRequestMove('requested','approved'),true);assert.equal(canChangeRequestMove('approved','implemented'),true);assert.equal(canChangeRequestMove('declined','approved'),false)});
+test('invalid tasks cannot enter unknown kanban lanes',()=>assert.throws(()=>nextTaskStatus('todo','unknown'),/Invalid/));
+test('project titles must be meaningful',()=>{assert.throws(()=>validateProjectName('  '));assert.throws(()=>validateProjectName('x'.repeat(161)))});

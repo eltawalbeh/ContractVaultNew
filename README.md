@@ -1,40 +1,31 @@
-# Contract Vault — Website Contract Builder (MVP Prototype)
+# Contract Vault — Phases 01–08 Development Release v0.5
 
-Interactive, responsive React + TypeScript **front-end prototype** for a personal contract management workspace. Designed for import into Figma Make and future integration with Supabase.
+Contract Vault connects **Client Discovery → Service Offer → Contract Draft → Project Workspace**, supported by private workspace administration and a planned dedicated-instance White Label model.
 
-## Included now
+## Delivered (development features)
+- Phase 01: isolated Neon development project, Managed Better Auth, Data API, and versioned RLS schema.
+- Phase 02: guided provider-led interviews and client-choice questionnaire preview.
+- Phase 03: editable service offers, add-ons, prices, internal approval record and draft snapshots.
+- Phase 04: offer→contract draft prefill, review/print PDF, payment calculations, draft persistence.
+- Phase 05: Kanban, tasks, delivery milestones, manual payment ledger and tracked change requests.
+- Phase 06: Client directory, Clause Library, Activity, saved Brand Settings, optional custom domain request.
+- Phase 07: separated operator planning screen + server-side Neon project provisioning CLI (dry-run default).
+- Phase 08: unit/security-source tests, GitHub CI and release documentation.
 
-- Personal workspace shell, template library and Website Development contract wizard
-- Conditional scope: project type, CMS, bilingual sites, e-commerce details
-- Optional add-ons with included / quoted extra / client-provided billing and live totals
-- Percentage-based milestones with validation and calculation
-- Editable basic terms, project notes, optional additional clause
-- Arabic / English live contract preview, print/save to PDF through browser print
-- Local JSON export/import of an unsigned draft (manual action, no server storage)
-- Responsive UI, keyboard-accessible native form controls
+**This is not a verified final product**. Client-side consent, real electronic signatures, legal PDF sealing, public invitations, full team RBAC, autonomous customer onboarding, customer domain deployment and browser E2E acceptance remain release blockers. Avoid real ID uploads or live contract signing.
 
-## Not included yet
-
-- Authentication, actual document upload, identity OCR, Supabase storage, secure share links, audit trail, e-signatures, email delivery, and legally finalized PDF sealing. There is **no backend** in this prototype. Data is kept in React memory unless the user explicitly downloads a JSON draft. **Do not use this prototype to issue real contracts for signature**.
-
-## Local setup
+## Run
 
 ```bash
 npm install
-npm run dev
+npm run check
+npm test
 npm run build
+npm run dev
 ```
 
-## Figma Make handoff
+Set the public *HTTPS Neon Data API database URL* as `VITE_NEON_DATABASE_URL`. Never expose Postgres passwords or management keys. See `.env.example` and `docs/WHITE_LABEL_OPERATIONS.md`.
 
-Import project files into a new Figma Make project using its supported code import route. Keep `src/`, `package.json`, `index.html`, and the Vite config together. The app has no environment variables and does not contact an API.
+For migration setup see `database/README.md`. For delivery status see `docs/PHASES_05_08.md` and `docs/PHASES_01_04.md`.
 
-## Integration plan
-
-1. Create Supabase project with owner-only authenticated Dashboard, Postgres and private Storage.
-2. Design RLS for each table and storage; deploy Edge Functions for document transformation and invitation token flows.
-3. Add explicit PDF preview snapshot, contract versioning, signed PDF handling and verification-grade audit events.
-4. Implement secure recipient links, signer consent and identity verification options.
-5. Have the contractual clauses reviewed for the relevant jurisdiction, especially when relying on electronic signatures.
-
-See `ARCHITECTURE.md` for data model and workflow notes.
+**Repository policy:** all source changes go to `ContractVault_changes` only; Figma Make-connected `ContractVaultNew` remains unchanged until a separately approved import.

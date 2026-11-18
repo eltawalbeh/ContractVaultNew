@@ -45,7 +45,7 @@ export const addonDefinitions: {id:AddonId;name:string;description:string;condit
 export function makeInitialData(): ContractData {
   const today = new Date();
   return {
-    reference: `CV-${today.getFullYear()}-001`, contractDate: today.toISOString().slice(0,10),
+    reference: `CV-${today.getFullYear()}-${crypto.randomUUID().slice(0,8).toUpperCase()}`, contractDate: today.toISOString().slice(0,10),
     provider:{name:'',company:'',email:'',address:'',id:''},
     client:{type:'individual',name:'',company:'',email:'',address:'',id:'',representative:''},
     project:{name:'',type:'corporate',description:'',pages:6,cms:'basic',ecommerceProducts:0,responsive:true,languageAr:false,languageEn:true,customIntegrations:'',screens:10,prototype:true,designHandoff:true,serviceCustom:''},

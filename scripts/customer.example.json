@@ -1,0 +1,8 @@
+{
+  "slug": "abc-agency",
+  "brandName": "ABC Agency Contracts",
+  "domain": "contracts.abc-agency.com",
+  "whiteLabel": true,
+  "preferredDatabase": "Neon",
+  "dedicatedProject": true
+}
