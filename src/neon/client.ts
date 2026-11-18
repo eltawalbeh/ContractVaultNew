@@ -9,6 +9,7 @@ const onDevelopmentHost=hostname==='contractv.figma.site'||hostname==='localhost
 const databaseUrl=(import.meta.env.VITE_NEON_DATABASE_URL as string|undefined)?.trim() || (onDevelopmentHost?developmentNeonUrl:undefined);
 export const neonAuthUrl=(import.meta.env.VITE_NEON_AUTH_URL as string|undefined)?.trim() ||
   (onDevelopmentHost?'https://ep-billowing-mountain-bae5swjx.neonauth.c-8.eu-central-1.aws.neon.tech/contractvault/auth':undefined);
+export const neonDataApiUrl=databaseUrl;
 export const neonConfigured=Boolean(databaseUrl);
 export const neon=databaseUrl?createClient(databaseUrl):null;
 

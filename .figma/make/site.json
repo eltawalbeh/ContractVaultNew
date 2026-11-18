@@ -1,5 +1,5 @@
 {
-  "description": "Displays a simple white page with a 5 × 5 pixel layout for users seeking a minimal visual canvas.",
+  "description": "Contract Vault is a secure client engagement workspace with discovery questionnaires, service offers, contract drafts, and project delivery management. The React app starts at src/main.tsx and is rendered into #root.",
   "accessibility": {
     "addBypassLinks": false,
     "ignoreReducedMotion": true

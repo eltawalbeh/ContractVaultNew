@@ -14,7 +14,7 @@ export async function listEngagements():Promise<Engagement[]>{
   const rows=assert(data,error)||[];
   return rows.map(row=>{
     const privateData=(row.provider_private&&typeof row.provider_private==='object'?row.provider_private:{}) as Partial<Engagement>;
-    return {...privateData,id:row.id,service:row.service_type,mode:row.source,answers:row.answers||{},clientName:privateData.clientName||'',clientEmail:privateData.clientEmail||'',companyName:privateData.companyName||'',providerNotes:privateData.providerNotes||'',techDecision:privateData.techDecision||'',history:privateData.history||[]} as Engagement;
+    return {...privateData,id:row.id,service:row.service_type,mode:row.source,answers:row.answers||{},clientName:privateData.clientName||'',clientEmail:privateData.clientEmail||'',companyName:privateData.companyName||'',providerNotes:privateData.providerNotes||'',agreedScope:privateData.agreedScope||'',techDecision:privateData.techDecision||'',history:privateData.history||[]} as Engagement;
   });
 }
 
@@ -32,7 +32,7 @@ export async function persistEngagement(item:Engagement):Promise<void>{
     id:item.id,client_id:hasClient?item.id:null,service_type:item.service,source:item.mode,
     status:item.offer?'ready':'draft',answers:item.answers,
     provider_private:{clientName:item.clientName,clientEmail:item.clientEmail,companyName:item.companyName,
-      providerNotes:item.providerNotes,techDecision:item.techDecision,offer:item.offer||null,
+      providerNotes:item.providerNotes,agreedScope:item.agreedScope||'',techDecision:item.techDecision,offer:item.offer||null,
       history:item.history||[],approvedExternallyAt:item.approvedExternallyAt||null,
       contractReference:item.contractReference||null},
     updated_at:new Date().toISOString()

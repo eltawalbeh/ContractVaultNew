@@ -7,7 +7,7 @@ export type DiscoveryAnswers = Record<string,string[]>;
 export type ServiceLine = {id:string;title:string;description:string;enabled:boolean;amount:number;optional:boolean};
 export type OfferStatus = 'draft'|'sent'|'revision_requested'|'approved'|'declined';
 export type OfferSnapshot = {version:number;createdAt:string;status:OfferStatus;title:string;scope:string;lines:ServiceLine[];basePrice:number;currency:Currency;deliveryWeeks:number;terms:string;total:number};
-export type Engagement = {id:string;clientName:string;clientEmail:string;companyName:string;service:WebsiteType;mode:DiscoveryMode;answers:DiscoveryAnswers;providerNotes:string;techDecision:string;offer?:OfferSnapshot;history:OfferSnapshot[];approvedExternallyAt?:string;contractReference?:string};
+export type Engagement = {id:string;clientName:string;clientEmail:string;companyName:string;service:WebsiteType;mode:DiscoveryMode;answers:DiscoveryAnswers;providerNotes:string;agreedScope?:string;techDecision:string;offer?:OfferSnapshot;history:OfferSnapshot[];approvedExternallyAt?:string;contractReference?:string};
 
 export const DISCOVERY_QUESTIONS:ChoiceQuestion[]=[
   {id:'goal',label:'What is the main goal of this project?',audience:'client',required:true,options:[{id:'leads',label:'Receive inquiries and leads'},{id:'sales',label:'Sell products or services'},{id:'awareness',label:'Improve awareness and credibility'},{id:'operations',label:'Organize work and operations'},{id:'education',label:'Teach or train a group'}]},
@@ -41,11 +41,11 @@ export const SERVICE_LINES:Partial<Record<WebsiteType,ServiceLine[]>>={
 export function questionsFor(service:WebsiteType,audience?:Audience){return DISCOVERY_QUESTIONS.filter(q=>(!audience||q.audience===audience)&&(!q.forTypes||q.forTypes.includes(service)));}
 export function requiredAnswersMissing(e:Engagement){return questionsFor(e.service,'client').filter(q=>q.required&&!e.answers[q.id]?.length).map(q=>q.label);}
 export function offerTotal(o:Pick<OfferSnapshot,'basePrice'|'lines'>){return Math.round((Math.max(0,o.basePrice)+o.lines.filter(x=>x.enabled&&x.optional).reduce((n,x)=>n+Math.max(0,x.amount),0))*100)/100;}
-export function newEngagement():Engagement{return{id:crypto.randomUUID(),clientName:'',clientEmail:'',companyName:'',service:'corporate',mode:'interview',answers:{},providerNotes:'',techDecision:'',history:[]};}
+export function newEngagement():Engagement{return{id:crypto.randomUUID(),clientName:'',clientEmail:'',companyName:'',service:'corporate',mode:'interview',answers:{},providerNotes:'',agreedScope:'',techDecision:'',history:[]};}
 export function buildOffer(e:Engagement,basePrice:number,currency:Currency,deliveryWeeks:number,lines?:ServiceLine[]):OfferSnapshot{
  const selected=lines||(SERVICE_LINES[e.service]||SERVICE_LINES.custom||[]).map(x=>({...x}));
  const observations=questionsFor(e.service,'client').filter(q=>e.answers[q.id]?.length).map(q=>`${q.label} ${e.answers[q.id].map(id=>q.options.find(o=>o.id===id)?.label||id).join(', ')}`).join('\n');
- const scope=[SERVICE_LABELS[e.service],observations,e.providerNotes.trim()?`Agreed provider notes: ${e.providerNotes.trim()}`:''].filter(Boolean).join('\n\n');
+ const scope=[SERVICE_LABELS[e.service],observations,e.agreedScope?.trim()?`Agreed custom scope:\n${e.agreedScope.trim()}`:''].filter(Boolean).join('\n\n');
  const version=(e.offer?.version||0)+1;
  const offer={version,createdAt:new Date().toISOString(),status:'draft' as OfferStatus,title:`${SERVICE_LABELS[e.service]} — Service Offer`,scope,lines:selected,basePrice:Math.max(0,basePrice),currency,deliveryWeeks:Math.max(1,deliveryWeeks),terms:'Price and scope are subject to approval. Third-party subscriptions and unlisted work are excluded unless stated otherwise.',total:0};
  return {...offer,total:offerTotal(offer)};

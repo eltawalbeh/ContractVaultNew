@@ -25,3 +25,10 @@ test('approved offer transfers client and service scope to contract',()=>{const 
 test('milestone rebalancing preserves 100 percent',()=>{const m=makeInitialData().finance.milestones;const result=rebalanceMilestones(m,0,39);assert.deepEqual(result.map(x=>x.percent),[39,61])});
 test('rounded payment recommendations preserve total',()=>{const c=makeInitialData();c.finance.basePrice=847.5;c.finance.milestones=[{label:'Upon signing',percent:40},{label:'Final',percent:60}];const p=paymentAmounts(c);assert.deepEqual(p,[339,508.5]);assert.deepEqual(roundedPaymentSuggestion(c),[340,507.5])});
 test('independent draft references do not collide',()=>{const a=makeInitialData(),b=makeInitialData();assert.notEqual(a.reference,b.reference)});
+test('internal notes never become client-visible offer text',()=>{
+ const e=complete();e.providerNotes='PRIVATE MARGIN 93%; SECRET STACK';e.techDecision='DO NOT SHARE';
+ e.agreedScope='Client receives home page and contact form';
+ const offer=buildOffer(e,500,'JOD',4);
+ assert(offer.scope.includes(e.agreedScope));assert(!offer.scope.includes(e.providerNotes));
+ assert(!offer.scope.includes(e.techDecision));
+});

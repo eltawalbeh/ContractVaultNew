@@ -6,11 +6,13 @@ import ProjectWorkspace from './components/ProjectWorkspace';
 import WorkspaceAdmin from './components/WorkspaceAdmin';
 import OperatorConsole from './components/OperatorConsole';
 import AuthGate,{signOutWorkspace} from './components/AuthGate';
+import ClientPortal from './components/ClientPortal';
+import ContractActions from './components/ContractActions';
 import {neonConfigured,errorMessage,type WorkspaceIdentity} from './neon/client';
 import {loadCustomTemplates,loadProviderProfile,saveCustomTemplate,saveProviderProfile,saveContractDraft,listContractDrafts,getContractDraft,type ContractSummary} from './neon/repository';
 import {addonDefinitions,calcTotals,formatMoney,getScopeWarnings,makeInitialData,templateSteps,websiteTypes,isWebService,paymentAmounts,roundedPaymentSuggestion,rebalanceMilestones,type AddonId,type BillingMode,type ContractData,type Language,type WebsiteType} from './data/template';
 
-type Screen = 'overview' | 'engagements' | 'templates' | 'builder' | 'new-template' | 'contracts' | 'projects' | 'administration' | 'operator' | 'other';
+type Screen = 'sealed-contract' | 'overview' | 'engagements' | 'templates' | 'builder' | 'new-template' | 'contracts' | 'projects' | 'administration' | 'operator' | 'other';
 type SavedTemplate = {id?:string;title:string;category:string;desc:string;type:WebsiteType};
 const NAV=[{label:'Overview',icon:LayoutDashboard},{label:'My Contracts',icon:FileText},{label:'Client Engagements',icon:ClipboardList},{label:'Projects',icon:ClipboardList},{label:'Templates',icon:Layers3},{label:'Clause library',icon:BookOpenText},{label:'Clients',icon:UsersRound},{label:'Activity log',icon:History},{label:'Settings',icon:Settings2},{label:'Platform Operations',icon:ShieldCheck}];
 const templateCards:{title:string;category:string;desc:string;icon:typeof Layers3;ready:boolean;type:WebsiteType}[]=[
@@ -27,13 +29,19 @@ function SectionIntro({eyebrow,title,description}:{eyebrow:string;title:string;d
 function Card({children,className=''}:{children:ReactNode;className?:string}){return <div className={`pane ${className}`}>{children}</div>}
 function Head({title,desc,action}:{title:string;desc:string;action?:ReactNode}){return <div className="page-head"><div><div className="eyebrow">YOUR WORKSPACE</div><h1>{title}</h1><p>{desc}</p></div>{action}</div>}
 
-export default function App(){return <AuthGate>{identity=><ContractVaultApp key={identity.id} identity={identity}/>}</AuthGate>}
+export default function App(){
+ const token=typeof window==='undefined'?null:new URLSearchParams(window.location.search).get('cv_token');
+ if(token)return <ClientPortal token={token}/>;
+ return <AuthGate>{identity=><ContractVaultApp key={identity.id} identity={identity}/>}</AuthGate>;
+}
 
 function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
   const [screen,setScreen]=useState<Screen>('overview');
   const [sourceOfferId,setSourceOfferId]=useState<string|undefined>();
   const [cloudContracts,setCloudContracts]=useState<ContractSummary[]>([]);
   const [cloudBusy,setCloudBusy]=useState(false);
+  const [selectedContractId,setSelectedContractId]=useState<string|null>(null);
+  const [sealedDoc,setSealedDoc]=useState<ContractData|null>(null);
   const [cloudError,setCloudError]=useState('');
   const [navLabel,setNavLabel]=useState('Overview');
   const [step,setStep]=useState(0);
@@ -68,11 +76,20 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
       .catch(e=>{if(alive)setCloudError(errorMessage(e))}).finally(()=>{if(alive)setCloudBusy(false)});
     return()=>{alive=false};
   },[screen,identity.id]);
+  const refreshContracts=async()=>{
+    try{setCloudContracts(await listContractDrafts());setCloudError('')}
+    catch(e){setCloudError(errorMessage(e))}
+  };
   const openSavedContract=async(id:string)=>{
     setCloudBusy(true);setCloudError('');
     try{
       const draft=await getContractDraft(id);
-      setData(draft);setSourceOfferId(undefined);setStep(0);setScreen('builder');setNavLabel('My Contracts');
+      const item=cloudContracts.find(c=>c.id===id);
+      if(item?.status==='signed'||item?.status==='awaiting_signatures'){
+        setSealedDoc(draft);setSelectedContractId(id);setScreen('sealed-contract');setNavLabel('My Contracts');
+      }else{
+        setData(draft);setSourceOfferId(undefined);setStep(0);setScreen('builder');setNavLabel('My Contracts');
+      }
     }catch(e){setCloudError(errorMessage(e))}finally{setCloudBusy(false)}
   };
   const allTemplates=[...templateCards,...customTemplates.map(t=>({...t,icon:Layers3,ready:true}))];
@@ -233,14 +250,14 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
       <div className="review-layout"><div className="review-main"><div className="preview-toolbar"><div className="toolbar-label"><Eye size={18}/><strong>Live contract preview</strong></div><div className="segmented"><button className={previewLang==='en'?'selected':''} onClick={()=>setPreviewLang('en')}>EN</button><button className={previewLang==='ar'?'selected':''} onClick={()=>setPreviewLang('ar')}>العربية</button></div></div><ContractPreview data={data} language={previewLang}/></div>
       <aside className="review-sidebar"><Card><h3>Contract summary</h3><dl className="summary-list"><div><dt>Reference</dt><dd>{data.reference}</dd></div><div><dt>Project</dt><dd>{data.project.name||'Not specified'}</dd></div><div><dt>Client</dt><dd>{data.client.company||data.client.name||'Not specified'}</dd></div><div><dt>Contract value</dt><dd>{formatMoney(total.total,data.finance.currency)}</dd></div><div><dt>Timeline</dt><dd>{data.terms.weeks} weeks</dd></div><div><dt>Revision rounds</dt><dd>{data.terms.revisions}</dd></div></dl><div className="sidebar-divider"/>
       <h3 className="review-check-title">Readiness checks</h3>{warnings.length===0?<div className="ready-note"><CheckCircle2 size={18}/> Basic fields completed. Legal review still needed.</div>:<div className="warning-list">{warnings.map((w,i)=><div key={i}><AlertTriangle size={16}/><span>{w}</span></div>)}</div>}</Card>
-      <Card className="actions-card"><h3>Export and next steps</h3><button className="action wide dark" onClick={printContract} disabled={warnings.length>0}><Printer size={17}/> Print / Save review PDF</button><button className="action wide outline" onClick={exportDraft}><Download size={17}/> Download JSON draft</button><div className="disabled-action"><LockKeyhole size={17}/><span>Send for signature</span><small>Verification and signing pending</small></div><p className="tiny-muted">This PDF is an unsigned review draft and has not been electronically signed.</p></Card></aside></div>
+      <Card className="actions-card"><h3>Export and next steps</h3><button className="action wide dark" onClick={printContract} disabled={warnings.length>0}><Printer size={17}/> Print / Save review PDF</button><button className="action wide outline" onClick={exportDraft}><Download size={17}/> Download JSON draft</button><div className="disabled-action"><LockKeyhole size={17}/><span>Send for signature</span><small>Verification and signing pending</small></div><p className="tiny-muted">This PDF is a review draft and has not been electronically signed.</p></Card></aside></div>
     </>;
     }
   };
   return <div className="app-shell">
     {mobileMenu&&<div className="mobile-overlay" onClick={()=>setMobileMenu(false)}/>}
     <aside className={`sidebar ${mobileMenu?'mobile-open':''}`}>
-      <div className="brand"><div className="brand-icon"><FileSignature size={23} strokeWidth={1.9}/></div><div><strong>contract<span>vault</span></strong><small>PRIVATE WORKSPACE</small></div><button className="mobile-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
+      <div className="brand"><div className="brand-icon" aria-label="Contract Vault brand mark"><FileSignature size={23} strokeWidth={1.9}/></div><div><strong>contract<span>vault</span></strong><small>PRIVATE WORKSPACE</small></div><button className="mobile-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
       <div className="workspace-label">WORKSPACE</div>
       <nav className="sidebar-nav">{NAV.filter(item=>item.label!=='Platform Operations'||import.meta.env.VITE_CV_OPERATOR_MODE==='true').map(({label,icon:Icon})=><button key={label} className={`nav-item ${navLabel===label?'active':''}`} onClick={()=>navigate(label)}><Icon size={19}/><span>{label}</span>{label==='Templates'&&<span className="nav-count">6</span>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-illustration"><Sparkles size={20}/></div><strong>Build smarter contracts</strong><p>Reuse templates and let the questions shape your agreement.</p><button onClick={startBuilder}>Start building <ArrowUpRight size={14}/></button></div><div className="user-card"><div className="avatar">CV</div><div><strong>Personal workspace</strong><small>{identity.email}</small></div><MoreHorizontal size={18}/></div></div>
@@ -275,8 +292,14 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
         :<Card><div className="pane-heading-row"><h3>Cloud contract drafts</h3><span className="pill light">{cloudContracts.length} saved</span></div>
           {cloudBusy&&<p>Loading contracts…</p>}
           {!cloudBusy&&cloudContracts.length===0&&<p className="studio-muted">No contract drafts have been saved to Neon yet.</p>}
-          <div className="cv-contract-list">{cloudContracts.map(c=><div key={c.id} className="cv-contract-row"><div><strong>{c.title||c.reference}</strong><small>{c.reference} · {c.status} · Version {c.current_version}</small></div><button className="action outline" onClick={()=>void openSavedContract(c.id)}>Open draft <ChevronRight size={15}/></button></div>)}</div>
+          <div className="cv-contract-list">{cloudContracts.map(c=><div key={c.id} className="cv-contract-row"><div><strong>{c.title||c.reference}</strong><small>{c.reference} · {c.status.split('_').join(' ')} · Version {c.current_version}</small></div><div className="cv-contract-buttons"><button className="action outline" onClick={()=>void openSavedContract(c.id)}>{c.status==='draft'?'Open draft':'View fixed version'} <ChevronRight size={15}/></button><button className="action outline" onClick={()=>setSelectedContractId(v=>v===c.id?null:c.id)}>{selectedContractId===c.id?'Close':'Sign & share'}</button></div></div>)}</div>
         </Card>}
+        {selectedContractId&&cloudContracts.some(c=>c.id===selectedContractId)&&<ContractActions key={selectedContractId} contract={cloudContracts.find(c=>c.id===selectedContractId)!} onUpdated={refreshContracts}/>}
+      </>}
+      {screen==='sealed-contract'&&sealedDoc&&<>
+        <div className="cv-sealed-head"><button className="action outline" onClick={()=>{setScreen('contracts');void refreshContracts()}}>Back to contracts</button><div><strong>Fixed agreement version</strong><p>Electronic attestations and document fingerprint are recorded in your workspace.</p></div><button className="action dark" onClick={()=>window.print()}><Printer size={16}/> Print agreement</button></div>
+        <ContractPreview data={sealedDoc} language={sealedDoc.project.languageAr&&!sealedDoc.project.languageEn?'ar':'en'}/>
+        {selectedContractId&&cloudContracts.some(c=>c.id===selectedContractId)&&<ContractActions contract={cloudContracts.find(c=>c.id===selectedContractId)!} onUpdated={refreshContracts}/>}
       </>}
       {screen==='other'&&<><Head title={navLabel} desc="This section requires a connected, authenticated Neon workspace."/><Card className="coming-soon"><div className="empty-symbol"><Cloud size={30}/></div><h2>Coming in the connected version</h2><p>{navLabel==='My Contracts'?'Saved drafts, recipients, statuses, signed documents and audit trails will be managed here.':`${navLabel} will become available when authentication and the database are connected.`}</p><button className="action dark" onClick={startBuilder}><Layers3 size={17}/> Open service builder</button></Card></>}
       {screen==='builder'&&<><div className="builder-heading"><div><button className="backlink" onClick={()=>navigate('Templates')}><ChevronLeft size={17}/> All templates</button><div className="eyebrow">TEMPLATE / DIGITAL SERVICES</div><h1>Create service contract</h1><p>Conditional questions · Custom clauses · Live preview</p></div><div className="builder-actions"><button className="action outline" onClick={()=>importRef.current?.click()}><Upload size={17}/> Import draft</button><button className="action outline" onClick={exportDraft}><Download size={17}/> Export JSON</button>{neonConfigured&&<button className="action dark" disabled={cloudBusy} onClick={()=>void saveCloudDraft()}><Cloud size={17}/> {cloudBusy?'Saving…':'Save to Neon'}</button>}<button className="action subtle" onClick={reset} title="Start a new draft"><RotateCcw size={17}/></button></div></div>

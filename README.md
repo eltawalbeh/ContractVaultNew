@@ -29,3 +29,19 @@ Set the public *HTTPS Neon Data API database URL* as `VITE_NEON_DATABASE_URL`. N
 For migration setup see `database/README.md`. For delivery status see `docs/PHASES_05_08.md` and `docs/PHASES_01_04.md`.
 
 **Repository policy:** all source changes go to `ContractVault_changes` only; Figma Make-connected `ContractVaultNew` remains unchanged until a separately approved import.
+
+
+## v0.6 connected UI patch
+The public-only HTTPS address of the **development Neon instance** is embedded as a fallback in `src/neon/client.ts`, so Figma Make does not silently revert to local demo if it omits Vite environment variables. White Label customer deployments must override with a dedicated `VITE_NEON_DATABASE_URL`. Private credentials are never embedded. Sign-in remains invitation only: a user must exist in Neon Auth. No production e-signature support has been enabled.
+
+This patch also replaces violet accents with a slate/ocean-teal design system, adjusts responsive padding, and adds a replaceable `/public/brand-logo.svg` placeholder for the owner-supplied mark.
+
+## v0.6 Connected workspace / design refresh
+This release uses invite-only Neon Auth with a passwordless Magic Link option. Only contractv.figma.site and localhost use the built-in public development URL. Every White Label domain must configure its own Neon URLs; no DB password is exposed. The prototype/demo UI is removed and the palette is now ocean teal and slate. The owner-provided logo remains pending.
+
+
+## Phase 02–05 client-to-project delivery (v0.7 beta)
+
+The frontend includes a public client-link route (`?cv_token=`), tokened remote discovery questionnaire, offer approval/revision/decline, frozen contract versions with explicit provider/client attestation, and project milestone reviews. Internal administration keeps control of invitation issuance and revocation. Task List is the default view; Board, Timeline and Calendar are alternative presentations of the same task data.
+
+**Deployment gate:** Apply `database/0006_client_lifecycle.sql` and `database/0007_contract_lifecycle_guard.sql` to the correct Neon branch before using the new client links. The code package alone does not apply database migrations or guarantee production readiness. Authenticated end-to-end tests with real client responses and signer identity verification are still required. Do not send real legal contracts before independent legal review.
