@@ -180,3 +180,23 @@ input,select,textarea{max-width:100%}
 .cv-calendar-cell{min-width:0;min-height:91px;padding:8px;border-top:1px solid var(--cv-line);border-right:1px solid var(--cv-line);background:#fff;overflow:hidden}.cv-calendar-cell.muted{background:#f8faf9;color:#afbfba}.cv-calendar-cell.today{background:#edfaf4}.cv-calendar-cell time{font-size:12px;font-weight:700;display:block;margin-bottom:7px}.cv-calendar-item{font-size:10px;background:#d8eee8;color:#1c655c;border-radius:5px;padding:4px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin-bottom:3px}.cv-calendar-item.completed{text-decoration:line-through;color:#73968d}
 @media(max-width:1100px){.cv-task-create{grid-template-columns:minmax(170px,1fr) 120px 150px}.cv-task-create .action{grid-column:1/-1}.cv-task-table-header,.cv-task-table-row{grid-template-columns:minmax(160px,1fr) 120px 100px 142px 32px;gap:8px;padding:12px}}
 @media(max-width:760px){.cv-task-create{grid-template-columns:1fr 1fr;gap:10px}.cv-task-create .cv-task-primary-input{grid-column:1/-1}.cv-task-create .action{grid-column:1/-1}.cv-view-switch{width:100%;justify-content:space-between}.cv-view-switch button{flex:1;padding:8px 5px}.cv-task-table-header{display:none}.cv-task-table-row{grid-template-columns:1fr 1fr;gap:8px;padding:14px}.cv-task-title-cell{grid-column:1/-1}.cv-task-table-row>input[type=date]{grid-column:1/2}.cv-task-delete{grid-column:2/3;justify-self:end}.cv-task-calendar{padding:10px}.cv-calendar-cell{min-height:66px;padding:4px}.cv-calendar-weekday{padding:8px 0;font-size:10px}.cv-calendar-item{font-size:9px}.cv-timeline-event{grid-template-columns:20px 90px 1fr;gap:8px}}
+
+/* Administration — single source of navigation in the sidebar. */
+.admin-workspace .page-head{margin-bottom:0}
+.admin-form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.admin-form-actions .action{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.admin-form-actions .action:disabled{opacity:.5;cursor:not-allowed}
+.admin-required-note{margin:7px 0 0;color:#677f80;font-size:12px;line-height:1.5}
+.admin-team-panel{background:#f9fbfa;border-color:#e1e9e7}
+.admin-team-panel .action:disabled{opacity:.6}
+#cv-account-security{scroll-margin-top:24px}
+.user-card{position:relative}
+.user-card-copy{flex:1;min-width:0}
+.user-card-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-account-trigger{display:flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;background:transparent;border:1px solid transparent;border-radius:9px;color:#84918e;cursor:pointer}
+.cv-account-trigger:hover,.cv-account-trigger[aria-expanded=true]{background:#eff8f5;border-color:#d2e9e3;color:#0e786d}
+.cv-account-menu{position:absolute;bottom:calc(100% + 10px);left:4px;right:4px;z-index:80;display:grid;gap:3px;padding:8px;background:#fff;border:1px solid #dfeae6;border-radius:12px;box-shadow:0 10px 32px #163d3a26}
+.cv-account-menu button{display:flex;align-items:center;gap:10px;min-height:38px;padding:8px 10px;background:transparent;border:0;border-radius:8px;text-align:left;color:#294b47;font-size:12px;font-weight:650;cursor:pointer}
+.cv-account-menu button:hover,.cv-account-menu button:focus-visible{background:#edf7f4;color:#086f66}
+.cv-account-menu .cv-account-signout{border-top:1px solid #e9efec;border-radius:0 0 8px 8px;color:#9a3f3f;margin-top:3px;padding-top:12px}
+@media(max-width:700px){.admin-form-actions{width:100%}.admin-form-actions .action{flex:1}.cv-account-menu{bottom:calc(100% + 6px)}}

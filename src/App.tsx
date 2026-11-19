@@ -55,9 +55,19 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
   const [selectedIdName,setSelectedIdName]=useState('');
   const [previewLang,setPreviewLang]=useState<Language>('en');
   const [mobileMenu,setMobileMenu]=useState(false);
+  const [accountMenuOpen,setAccountMenuOpen]=useState(false);
+  const accountMenuRef=useRef<HTMLDivElement>(null);
   const [toast,setToast]=useState('');
   const [search,setSearch]=useState('');
   const importRef=useRef<HTMLInputElement>(null);
+  useEffect(()=>{
+    if(!accountMenuOpen)return;
+    const closeOnOutside=(event:PointerEvent)=>{if(accountMenuRef.current&&!accountMenuRef.current.contains(event.target as Node))setAccountMenuOpen(false)};
+    const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==='Escape')setAccountMenuOpen(false)};
+    document.addEventListener('pointerdown',closeOnOutside);
+    document.addEventListener('keydown',closeOnEscape);
+    return()=>{document.removeEventListener('pointerdown',closeOnOutside);document.removeEventListener('keydown',closeOnEscape)};
+  },[accountMenuOpen]);
   useEffect(()=>{
     if(!neonConfigured)return;
     let alive=true;
@@ -136,7 +146,7 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
     startBuilder();
   };
   const startBuilder=()=>{setScreen('builder');setStep(0);setNavLabel('Templates');setMobileMenu(false);window.scrollTo({top:0,behavior:'smooth'});};
-  const navigate=(label:string)=>{setNavLabel(label);setScreen(label==='Overview'?'overview':label==='Client Engagements'?'engagements':label==='Templates'?'templates':label==='My Contracts'?'contracts':label==='Projects'?'projects':label==='Platform Operations'?'operator':['Clients','Clause library','Activity log','Settings'].includes(label)?'administration':'other');setMobileMenu(false);};
+  const navigate=(label:string)=>{setNavLabel(label);setScreen(label==='Overview'?'overview':label==='Client Engagements'?'engagements':label==='Templates'?'templates':label==='My Contracts'?'contracts':label==='Projects'?'projects':label==='Platform Operations'?'operator':['Clients','Clause library','Activity log','Settings'].includes(label)?'administration':'other');setMobileMenu(false);setAccountMenuOpen(false);};
   const goStep=(n:number)=>{setStep(Math.max(0,Math.min(5,n)));window.scrollTo({top:0,behavior:'smooth'});};
   const notice=(text:string)=>{setToast(text);};
   const reset=()=>{if(window.confirm('Clear this unsigned draft and restart? This cannot be undone unless you exported a draft.')){setData(prev=>({...makeInitialData(),provider:prev.provider,project:{...makeInitialData().project,type:prev.project.type}}));setStep(0);notice('New draft created. Provider details retained.');}};
@@ -260,7 +270,15 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
       <div className="brand"><div className="brand-icon" aria-label="Contract Vault brand mark"><FileSignature size={23} strokeWidth={1.9}/></div><div><strong>contract<span>vault</span></strong><small>PRIVATE WORKSPACE</small></div><button className="mobile-close" onClick={()=>setMobileMenu(false)} aria-label="Close menu"><X size={20}/></button></div>
       <div className="workspace-label">WORKSPACE</div>
       <nav className="sidebar-nav">{NAV.filter(item=>item.label!=='Platform Operations'||import.meta.env.VITE_CV_OPERATOR_MODE==='true').map(({label,icon:Icon})=><button key={label} className={`nav-item ${navLabel===label?'active':''}`} onClick={()=>navigate(label)}><Icon size={19}/><span>{label}</span>{label==='Templates'&&<span className="nav-count">6</span>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-illustration"><Sparkles size={20}/></div><strong>Build smarter contracts</strong><p>Reuse templates and let the questions shape your agreement.</p><button onClick={startBuilder}>Start building <ArrowUpRight size={14}/></button></div><div className="user-card"><div className="avatar">CV</div><div><strong>Personal workspace</strong><small>{identity.email}</small></div><MoreHorizontal size={18}/></div></div>
+      <div className="sidebar-bottom"><div className="sidebar-tip"><div className="tip-illustration"><Sparkles size={20}/></div><strong>Build smarter contracts</strong><p>Reuse templates and let the questions shape your agreement.</p><button onClick={startBuilder}>Start building <ArrowUpRight size={14}/></button></div><div className="user-card" ref={accountMenuRef}>
+ <div className="avatar">CV</div><div className="user-card-copy"><strong>Personal workspace</strong><small title={identity.email}>{identity.email}</small></div>
+ <button type="button" className="cv-account-trigger" aria-label="Open account menu" aria-haspopup="menu" aria-expanded={accountMenuOpen} onClick={()=>setAccountMenuOpen(v=>!v)}><MoreHorizontal size={18}/></button>
+ {accountMenuOpen&&<div className="cv-account-menu" role="menu" aria-label="Account options">
+  <button type="button" role="menuitem" onClick={()=>navigate('Settings')}><Settings2 size={16}/> Workspace settings</button>
+  <button type="button" role="menuitem" onClick={()=>{navigate('Settings');window.setTimeout(()=>document.getElementById('cv-account-security')?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}><ShieldCheck size={16}/> Account security</button>
+  {neonConfigured&&<button type="button" role="menuitem" className="cv-account-signout" onClick={()=>{setAccountMenuOpen(false);void signOutWorkspace().catch(e=>notice(errorMessage(e)))}}><LogOut size={16}/> Sign out</button>}
+ </div>}
+ </div></div>
     </aside>
     <div className="main-area"><header className="topbar"><div className="topbar-left"><button className="mobile-menu" aria-label="Open menu" onClick={()=>setMobileMenu(true)}><Menu size={21}/></button><span className="crumb-home">Workspace</span><ChevronRight size={15}/><strong>{screen==='builder'?'Service Contract Builder':screen==='new-template'?'New Template':navLabel}</strong></div><div className="topbar-right"><span className="workspace-status"><span className="workspace-status-dot"/>{'Secure workspace'}</span><span className="top-divider"/>{neonConfigured&&<button className="cv-signout" onClick={()=>void signOutWorkspace().catch(e=>notice(errorMessage(e)))} aria-label="Sign out"><LogOut size={18}/></button>}<span className="top-avatar">CV</span></div></header>
       <main className="content">
