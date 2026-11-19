@@ -1,7 +1,8 @@
 {
-  "slug": "abc-agency",
-  "brandName": "ABC Agency Contracts",
-  "domain": "contracts.abc-agency.com",
+  "slug": "sample-customer",
+  "brandName": "Sample Customer Contracts",
+  "ownerEmail": "",
+  "appOrigin": "",
   "whiteLabel": true,
   "preferredDatabase": "Neon",
   "dedicatedProject": true
