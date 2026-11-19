@@ -274,7 +274,6 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
  <div className="avatar">CV</div><div className="user-card-copy"><strong>Personal workspace</strong><small title={identity.email}>{identity.email}</small></div>
  <button type="button" className="cv-account-trigger" aria-label="Open account menu" aria-haspopup="menu" aria-expanded={accountMenuOpen} onClick={()=>setAccountMenuOpen(v=>!v)}><MoreHorizontal size={18}/></button>
  {accountMenuOpen&&<div className="cv-account-menu" role="menu" aria-label="Account options">
-  <button type="button" role="menuitem" onClick={()=>navigate('Settings')}><Settings2 size={16}/> Workspace settings</button>
   <button type="button" role="menuitem" onClick={()=>{navigate('Settings');window.setTimeout(()=>document.getElementById('cv-account-security')?.scrollIntoView({behavior:'smooth',block:'start'}),40)}}><ShieldCheck size={16}/> Account security</button>
   {neonConfigured&&<button type="button" role="menuitem" className="cv-account-signout" onClick={()=>{setAccountMenuOpen(false);void signOutWorkspace().catch(e=>notice(errorMessage(e)))}}><LogOut size={16}/> Sign out</button>}
  </div>}

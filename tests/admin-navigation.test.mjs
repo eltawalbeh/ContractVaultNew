@@ -17,8 +17,9 @@ test('team access and password security belong under settings',()=>{
   assert.doesNotMatch(admin,/tab==='team'/);
 });
 test('clause save action requires title and text, with visible guidance',()=>{
-  assert.match(admin,/disabled=\{busy\|\|!clauseDraft\.title\.trim\(\)\|\|!clauseDraft\.body\.trim\(\)\}/);
-  assert.match(admin,/Enter both a title and clause text to enable saving/);
+  assert.match(admin,/clauseValidation=validateClauseInput\(clauseDraft\)/);
+  assert.match(admin,/disabled=\{busy\|\|clauseValidation\.length>0\}/);
+  assert.match(admin,/admin-required-note/);
   assert.match(admin,/admin-form-actions/);
 });
 test('account ellipsis is an accessible actionable menu with sign out',()=>{
@@ -27,5 +28,8 @@ test('account ellipsis is an accessible actionable menu with sign out',()=>{
   assert.match(app,/role="menuitem"/);
   assert.match(app,/closeOnEscape/);
   assert.match(app,/setAccountMenuOpen\(false\)/);
+  assert.doesNotMatch(app,/role="menuitem"[^\n]*Workspace settings/);
+  assert.match(app,/role="menuitem"[^\n]*Account security/);
+  assert.match(app,/role="menuitem"[^\n]*Sign out/);
   assert.match(css,/\.cv-account-menu\{/);
 });

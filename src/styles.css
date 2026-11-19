@@ -200,3 +200,17 @@ input,select,textarea{max-width:100%}
 .cv-account-menu button:hover,.cv-account-menu button:focus-visible{background:#edf7f4;color:#086f66}
 .cv-account-menu .cv-account-signout{border-top:1px solid #e9efec;border-radius:0 0 8px 8px;color:#9a3f3f;margin-top:3px;padding-top:12px}
 @media(max-width:700px){.admin-form-actions{width:100%}.admin-form-actions .action{flex:1}.cv-account-menu{bottom:calc(100% + 6px)}}
+
+/* Phase 06: searchable client and clause directories and explicit edit states. */
+.cv-admin-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.cv-admin-section-heading h3{margin:0}
+.cv-admin-counter{flex:none;padding:5px 9px;border-radius:999px;background:#edf7f4;color:#0c7067;font-size:11px;font-weight:750}
+.cv-admin-editing{font-size:11px;font-weight:700;color:#0e786d;background:#edf7f4;padding:6px 9px;border-radius:8px}
+.cv-admin-search,.cv-admin-filter-label{display:grid;gap:6px;color:#536968;font-size:12px;font-weight:650;min-width:0}
+.cv-admin-search{flex:1}
+.cv-admin-search input,.cv-admin-filter-label select{min-height:40px;width:100%;border:1px solid #dbe5e2;border-radius:9px;padding:9px 11px;background:#fff;color:#253a38;font:inherit;font-size:13px}
+.cv-admin-search input:focus,.cv-admin-filter-label select:focus{outline:2px solid #b2dfd4;outline-offset:2px}
+.cv-admin-filters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.cv-admin-filter-label{min-width:120px}
+#cv-client-editor,#cv-clause-editor{scroll-margin-top:25px}
+@media(max-width:700px){.cv-admin-filters{align-items:stretch}.cv-admin-search{min-width:100%}.cv-admin-filter-label{flex:1}}
