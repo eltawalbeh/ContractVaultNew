@@ -7,7 +7,7 @@ export type DiscoveryAnswers = Record<string,string[]>;
 export type ServiceLine = {id:string;title:string;description:string;enabled:boolean;amount:number;optional:boolean};
 export type OfferStatus = 'draft'|'sent'|'revision_requested'|'approved'|'declined';
 export type OfferSnapshot = {version:number;createdAt:string;status:OfferStatus;title:string;scope:string;lines:ServiceLine[];basePrice:number;currency:Currency;deliveryWeeks:number;terms:string;total:number};
-export type Engagement = {id:string;clientName:string;clientEmail:string;companyName:string;service:WebsiteType;mode:DiscoveryMode;answers:DiscoveryAnswers;providerNotes:string;agreedScope?:string;techDecision:string;offer?:OfferSnapshot;history:OfferSnapshot[];approvedExternallyAt?:string;contractReference?:string};
+export type Engagement = {id:string;clientId?:string;clientName:string;clientEmail:string;companyName:string;service:WebsiteType;mode:DiscoveryMode;answers:DiscoveryAnswers;providerNotes:string;agreedScope?:string;techDecision:string;offer?:OfferSnapshot;history:OfferSnapshot[];approvedExternallyAt?:string;contractReference?:string};
 
 export const DISCOVERY_QUESTIONS:ChoiceQuestion[]=[
   {id:'goal',label:'What is the main goal of this project?',audience:'client',required:true,options:[{id:'leads',label:'Receive inquiries and leads'},{id:'sales',label:'Sell products or services'},{id:'awareness',label:'Improve awareness and credibility'},{id:'operations',label:'Organize work and operations'},{id:'education',label:'Teach or train a group'}]},

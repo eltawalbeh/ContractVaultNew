@@ -9,27 +9,21 @@ function assert<T>(data:T,error:{message?:string}|null):T{
 
 export async function listEngagements():Promise<Engagement[]>{
   const {data,error}=await requireNeon().from('cv_discoveries')
-    .select('id,service_type,source,answers,provider_private,status')
+    .select('id,client_id,service_type,source,answers,provider_private,status')
     .neq('status','archived').order('updated_at',{ascending:false}).limit(100);
   const rows=assert(data,error)||[];
   return rows.map(row=>{
     const privateData=(row.provider_private&&typeof row.provider_private==='object'?row.provider_private:{}) as Partial<Engagement>;
-    return {...privateData,id:row.id,service:row.service_type,mode:row.source,answers:row.answers||{},clientName:privateData.clientName||'',clientEmail:privateData.clientEmail||'',companyName:privateData.companyName||'',providerNotes:privateData.providerNotes||'',agreedScope:privateData.agreedScope||'',techDecision:privateData.techDecision||'',history:privateData.history||[]} as Engagement;
+    return {...privateData,id:row.id,clientId:row.client_id||undefined,service:row.service_type,mode:row.source,answers:row.answers||{},clientName:privateData.clientName||'',clientEmail:privateData.clientEmail||'',companyName:privateData.companyName||'',providerNotes:privateData.providerNotes||'',agreedScope:privateData.agreedScope||'',techDecision:privateData.techDecision||'',history:privateData.history||[]} as Engagement;
   });
 }
 
 export async function persistEngagement(item:Engagement):Promise<void>{
   const db=requireNeon();
-  const hasClient=Boolean(item.clientName.trim());
-  if(hasClient){
-    const {error}=await db.from('cv_clients').upsert({
-      id:item.id,legal_name:item.clientName.trim(),company_name:item.companyName||null,
-      email:item.clientEmail||null,updated_at:new Date().toISOString()
-    },{onConflict:'id'});
-    assert(null,error);
-  }
+  // Discovery drafts never create directory clients. Linking requires explicit Save to Clients.
+  const linkedClientId=item.clientId||null;
   const {error}=await db.from('cv_discoveries').upsert({
-    id:item.id,client_id:hasClient?item.id:null,service_type:item.service,source:item.mode,
+    id:item.id,client_id:linkedClientId,service_type:item.service,source:item.mode,
     status:item.offer?'ready':'draft',answers:item.answers,
     provider_private:{clientName:item.clientName,clientEmail:item.clientEmail,companyName:item.companyName,
       providerNotes:item.providerNotes,agreedScope:item.agreedScope||'',techDecision:item.techDecision,offer:item.offer||null,
@@ -40,7 +34,7 @@ export async function persistEngagement(item:Engagement):Promise<void>{
   assert(null,error);
   if(item.offer){
     const {error:offerError}=await db.from('cv_offers').upsert({
-      id:item.id,discovery_id:item.id,client_id:hasClient?item.id:null,title:item.offer.title,
+      id:item.id,discovery_id:item.id,client_id:linkedClientId,title:item.offer.title,
       status:item.offer.status,current_version:item.offer.version,
       manual_approval_note:item.offer.status==='approved'?'Provider recorded independent external approval; not verified electronically.':null,
       updated_at:new Date().toISOString()

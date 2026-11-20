@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
-import {Activity,BookOpenText,Check,ContactRound,Info,Palette,Plus,ShieldCheck,UsersRound} from 'lucide-react';
-import {initialSettings,listAudit,listClauses,listClients,loadSettings,recordAudit,saveClause,saveClient,saveSettings,validateBranding,type AuditEvent,type ClauseRecord,type ClientRecord,type WorkspaceSettings} from '../admin/repository';
+import {Activity,BookOpenText,Check,ContactRound,Info,Palette,Plus,ShieldCheck,Trash2,UsersRound} from 'lucide-react';
+import {initialSettings,listAudit,listClauses,listClients,loadSettings,recordAudit,saveClause,saveClient,deleteClient,saveSettings,validateBranding,type AuditEvent,type ClauseRecord,type ClientRecord,type WorkspaceSettings} from '../admin/repository';
 import {errorMessage} from '../neon/client';
 import {requestPasswordSetup} from '../neon/password';
 import {matchesClient,matchesClause,validateClientInput,validateClauseInput} from '../admin/helpers';
@@ -52,6 +52,22 @@ export default function WorkspaceAdmin({connected,identityId,identityEmail,initi
    },wasEditing?'Client updated.':'Client saved.')}
    else{setClients(p=>[row,...p.filter(x=>x.id!==row.id)]);setClientDraft(clientBlank());setSuccess('Client saved for this session only.')}
  };
+ const removeClient=async(client:ClientRecord)=>{
+   if(busy||!window.confirm('Delete "'+client.legal_name+'" from the client directory? Unsigned discovery drafts will be kept. Contracts and active offers are protected.'))return;
+   if(connected){
+     await action(async()=>{
+       await deleteClient(client.id);
+       await trackAudit('client',client.id,'client.deleted');
+       setClients(await listClients());
+       setAudit(await listAudit());
+       if(clientDraft.id===client.id)setClientDraft(clientBlank());
+     },'Client deleted from the directory. Discovery drafts were preserved.');
+   }else{
+     setClients(prev=>prev.filter(item=>item.id!==client.id));
+     if(clientDraft.id===client.id)setClientDraft(clientBlank());
+     setError('');setSuccess('Client removed from this session.');
+   }
+ };
  const addClause=()=>{
    if(clauseValidation.length){setError(clauseValidation.join(' '));return}
    const wasEditing=editingClause;
@@ -78,7 +94,7 @@ export default function WorkspaceAdmin({connected,identityId,identityEmail,initi
    <label className="cv-admin-search">Search clients<input type="search" placeholder="Name, company, email or phone" value={clientQuery} onChange={e=>setClientQuery(e.target.value)} aria-label="Search clients"/></label>
    {loading?<p className="studio-muted">Loading clients…</p>:clients.length===0?<div className="project-empty">No clients found.</div>:visibleClients.length===0?<p className="studio-muted">No clients match your search.</p>:visibleClients.map(c=><div className="admin-row" key={c.id}>
      <div><strong>{c.legal_name}</strong><small>{c.company_name||'Individual'} · {c.email||'No email'}</small></div>
-     <button type="button" className="action outline" disabled={busy} onClick={()=>{setClientDraft({id:c.id,legal_name:c.legal_name,company_name:c.company_name||'',email:c.email||'',phone:c.phone||'',address:c.address||''});setError('');setSuccess('');document.getElementById('cv-client-editor')?.scrollIntoView({behavior:'smooth',block:'start'})}}>Edit</button>
+     <div className="cv-client-row-actions"><button type="button" className="action outline" disabled={busy} onClick={()=>{setClientDraft({id:c.id,legal_name:c.legal_name,company_name:c.company_name||'',email:c.email||'',phone:c.phone||'',address:c.address||''});setError('');setSuccess('');document.getElementById('cv-client-editor')?.scrollIntoView({behavior:'smooth',block:'start'})}}>Edit</button><button type="button" className="action outline" disabled={busy} aria-label={`Delete client ${c.legal_name}`} onClick={()=>void removeClient(c)}><Trash2 size={15}/> Delete</button></div>
    </div>)}
   </section>
   <section className="pane" id="cv-client-editor">

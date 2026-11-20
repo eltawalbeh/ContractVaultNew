@@ -214,3 +214,11 @@ input,select,textarea{max-width:100%}
 .cv-admin-filter-label{min-width:120px}
 #cv-client-editor,#cv-clause-editor{scroll-margin-top:25px}
 @media(max-width:700px){.cv-admin-filters{align-items:stretch}.cv-admin-search{min-width:100%}.cv-admin-filter-label{flex:1}}
+
+/* Phase 09 · separate discovery drafts from client directory records */
+.studio-client-link{display:grid;gap:11px;background:#f7fbfa;border:1px solid #d8eae6;border-radius:10px;padding:15px;margin:12px 0 18px}
+.studio-client-link>label{font-size:12px;font-weight:700;color:#49666a;display:grid;gap:7px}
+.studio-client-link .studio-actions small{color:#607476;font-size:12px;line-height:1.5;max-width:520px}
+.studio-client-link .studio-muted{margin:0;font-size:12px}
+.admin-row>div.cv-client-row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;min-width:auto}
+@media(max-width:640px){.admin-row{align-items:flex-start;flex-wrap:wrap}.admin-row>div.cv-client-row-actions{width:100%;justify-content:flex-start}.studio-client-link .studio-actions{align-items:flex-start}}

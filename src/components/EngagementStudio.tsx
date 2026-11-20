@@ -6,6 +6,8 @@ import {formatMoney,type ContractData,type Currency,type WebsiteType} from '../d
 import {buildOffer,newEngagement,offerTotal,questionsFor,requiredAnswersMissing,SERVICE_LABELS,toContractDraft,type Engagement,type OfferSnapshot} from '../workflow/model';
 import {archiveEngagement,listEngagements,persistEngagement} from '../neon/repository';
 import {errorMessage} from '../neon/client';
+import {listClients,saveClient,type ClientRecord} from '../admin/repository';
+import {validateClientInput} from '../admin/helpers';
 
 type Stage='discovery'|'offer'|'contract';
 type WorkspaceProps={onCreateContract:(data:ContractData,sourceOfferId?:string)=>void;connected:boolean};
@@ -19,6 +21,9 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
  const [loading,setLoading]=useState(connected);
  const [sync,setSync]=useState<'saved'|'saving'|'unsaved'|'error'>(connected?'saving':'saved');
  const [syncError,setSyncError]=useState('');
+ const [directoryClients,setDirectoryClients]=useState<ClientRecord[]>([]);
+ const [clientBusy,setClientBusy]=useState(false);
+ const [clientMessage,setClientMessage]=useState('');
  const pending=useRef(new Map<string,Engagement>());
  const syncTimer=useRef<number|undefined>(undefined);
  const writing=useRef(false);
@@ -35,9 +40,9 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
  useEffect(()=>{
   if(!connected)return;
   let alive=true;
-  listEngagements().then(items=>{
+  Promise.all([listEngagements(),listClients()]).then(([items,clients])=>{
     if(!alive)return;
-    setEngagements(items);setSelectedId(items[0]?.id||null);setSync('saved');
+    setDirectoryClients(clients);setEngagements(items);setSelectedId(items[0]?.id||null);setSync('saved');
   }).catch(e=>{if(alive){setSync('error');setSyncError(errorMessage(e))}})
     .finally(()=>{if(alive)setLoading(false)});
   return()=>{alive=false};
@@ -71,12 +76,47 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
  };
  const patch=(delta:Partial<Engagement>)=>{
   if(!current)return;
-  const updated={...current,...delta};
+  const changedIdentity=(['clientName','clientEmail','companyName'] as const).some(key=>key in delta&&delta[key]!==current[key]);
+  const updated={...current,...delta,...(changedIdentity&&!('clientId' in delta)?{clientId:undefined}:{})};
+  if(changedIdentity&&current.clientId)setClientMessage('Client details changed. Click Save to Clients to create a new directory record, or select the existing client again.');
   save(engagements.map(e=>e.id===current.id?updated:e),updated);
  };
  const begin=()=>{
   const item=newEngagement();save([item,...engagements],item);
-  setSelectedId(item.id);setStage('discovery');setVerifyApproval(false);setShowClientPreview(false);
+  setSelectedId(item.id);setStage('discovery');setVerifyApproval(false);setShowClientPreview(false);setClientMessage('');
+ };
+ const selectDirectoryClient=(id:string)=>{
+  if(!current)return;
+  if(!id){patch({clientId:undefined});setClientMessage('Discovery is no longer linked to a directory client.');return;}
+  const client=directoryClients.find(row=>row.id===id);
+  if(!client)return;
+  patch({clientId:client.id,clientName:client.legal_name,clientEmail:client.email||'',companyName:client.company_name||''});
+  setClientMessage('Linked to an existing directory client. Discovery changes still auto-save separately.');
+ };
+ const saveDirectoryClient=async()=>{
+  if(!connected||!current||clientBusy||current.clientId)return;
+  const errors=validateClientInput({legal_name:current.clientName,company_name:current.companyName,email:current.clientEmail});
+  if(errors.length){setClientMessage(errors.join(' '));return;}
+  const normalizedEmail=current.clientEmail.trim().toLowerCase();
+  const duplicate=directoryClients.find(c=>
+    (normalizedEmail&&c.email?.trim().toLowerCase()===normalizedEmail)||
+    (c.legal_name.trim().toLowerCase()===current.clientName.trim().toLowerCase()&&
+     (c.company_name||'').trim().toLowerCase()===current.companyName.trim().toLowerCase()));
+  if(duplicate){setClientMessage('A matching client already exists. Select that client from the directory list instead of creating a duplicate.');return;}
+  setClientBusy(true);setClientMessage('');
+  try{
+    await flush();
+    if(pending.current.size||writing.current)throw new Error('Finish saving the discovery before adding a client.');
+    const id=crypto.randomUUID();
+    await saveClient({id,legal_name:current.clientName.trim(),company_name:current.companyName.trim()||null,
+      email:current.clientEmail.trim()||null,phone:null,address:null});
+    const updated={...current,clientId:id};
+    save(engagements.map(e=>e.id===current.id?updated:e),updated);
+    await flush();
+    if(pending.current.size||writing.current)throw new Error('Client was created, but linking the discovery could not be confirmed. Refresh and select the client from the directory.');
+    setDirectoryClients(await listClients());
+    setClientMessage('Client saved to the directory and linked to this discovery.');
+  }catch(e){setClientMessage(errorMessage(e))}finally{setClientBusy(false)}
  };
  const answer=(id:string,value:string,multiple:boolean)=>{
   if(!current)return;
@@ -143,6 +183,11 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
    {stage==='discovery'&&<div className="studio-section">
     <div className="studio-section-head"><h2>01 · Discovery & Interview</h2><div className="studio-actions"><button className="action outline" type="button" onClick={()=>setShowClientPreview(!showClientPreview)}>{showClientPreview?'Back to provider view':'Preview client questionnaire'}</button><button title={connected?'Archive engagement':'Delete engagement'} className="action subtle" onClick={deleteItem}><Trash2 size={16}/></button></div></div>
     {!showClientPreview&&<div className="studio-field-grid"><label>Client full legal name <input value={current.clientName} onChange={x=>patch({clientName:x.target.value})} placeholder="Client legal name"/></label><label>Client email <input type="email" value={current.clientEmail} onChange={x=>patch({clientEmail:x.target.value})} placeholder="name@example.com"/></label><label>Company (optional) <input value={current.companyName} onChange={x=>patch({companyName:x.target.value})} placeholder="Company name"/></label><label>Service category <select value={current.service} onChange={x=>{patch({service:x.target.value as WebsiteType});setBasePrice(850)}}>{Object.entries(SERVICE_LABELS).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></div>}
+    {connected&&!showClientPreview&&<div className="studio-client-link">
+      <label>Client directory (optional) <select aria-label="Select existing client" value={current.clientId||''} disabled={clientBusy||Boolean(current.offer&&current.offer.status!=='draft')} onChange={e=>selectDirectoryClient(e.target.value)}><option value="">Discovery draft — no directory client linked</option>{directoryClients.map(c=><option key={c.id} value={c.id}>{c.legal_name}{c.company_name?` · ${c.company_name}`:''}</option>)}</select></label>
+      <div className="studio-actions"><button type="button" className="action outline" disabled={clientBusy||Boolean(current.clientId)||!current.clientName.trim()||Boolean(current.offer&&current.offer.status!=='draft')} onClick={()=>void saveDirectoryClient()}>{current.clientId?'Client linked':clientBusy?'Saving client…':'Save to Clients'}</button><small>Discovery drafts auto-save. A client is added to Clients only when you press Save to Clients or select an existing client.</small></div>
+      {clientMessage&&<p className="studio-muted" role="status">{clientMessage}</p>}
+    </div>}
     {!showClientPreview&&<div className="studio-switch"><button type="button" className={current.mode==='interview'?'active':''} onClick={()=>patch({mode:'interview'})}>Provider-led Interview</button><button type="button" className={current.mode==='questionnaire'?'active':''} onClick={()=>patch({mode:'questionnaire'})}>Client Questionnaire</button></div>}
     {questionsFor(current.service,'client').map(q=><div className="studio-question" key={q.id}><div className="studio-question-title"><strong>{q.label}</strong><span>{q.multiple?'Select multiple':'Select one'}{q.required?' · Required':''}</span></div><div className="studio-options">{q.options.map(o=><button key={o.id} type="button" className={current.answers[q.id]?.includes(o.id)?'picked':''} onClick={()=>answer(q.id,o.id,!!q.multiple)}><span className="studio-choice-dot">{current.answers[q.id]?.includes(o.id)&&<Check size={12}/>}</span>{o.label}</button>)}</div></div>)}
     {showClientPreview?<div className="studio-alert"><Info size={16}/><div><strong>Client-visible preview</strong><p>Only business questions are shown here. To collect answers remotely, send the invitation below.</p></div></div>:<>
