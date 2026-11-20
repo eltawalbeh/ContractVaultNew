@@ -32,11 +32,17 @@ export default function WorkspaceAdmin({connected,identityId,identityEmail,initi
  useEffect(()=>{
    if(!connected){setLoading(false);return}
    let alive=true;setLoading(true);
-   Promise.all([listClients(),listClauses(),listAudit(),loadSettings()]).then(([a,b,c,s])=>{
-     if(alive){setClients(a);setClauses(b);setAudit(c);setSettings(s)}
-   }).catch(e=>{if(alive)setError(errorMessage(e))}).finally(()=>{if(alive)setLoading(false)});
+   // Load only the visible section, not four unrelated tables on every navigation.
+   const load=async()=>{
+     if(tab==='clients'){const items=await listClients();if(alive)setClients(items)}
+     else if(tab==='clauses'){const items=await listClauses();if(alive)setClauses(items)}
+     else if(tab==='activity'){const items=await listAudit();if(alive)setAudit(items)}
+     else {const item=await loadSettings();if(alive)setSettings(item)}
+   };
+   void load().catch(e=>{if(alive)setError(errorMessage(e))})
+     .finally(()=>{if(alive)setLoading(false)});
    return()=>{alive=false};
- },[connected,identityId]);
+ },[connected,identityId,tab]);
  const action=async(fn:()=>Promise<unknown>,message:string)=>{setBusy(true);setError('');setSuccess('');try{await fn();setSuccess(message)}catch(e){setError(errorMessage(e))}finally{setBusy(false)}};
  const addClient=()=>{
    if(clientValidation.length){setError(clientValidation.join(' '));return}
@@ -46,22 +52,20 @@ export default function WorkspaceAdmin({connected,identityId,identityEmail,initi
    if(connected){void action(async()=>{
      await saveClient(clean);
      await trackAudit('client',clean.id,wasEditing?'client.updated':'client.created');
-     setClients(await listClients());
-     setAudit(await listAudit());
+     setClients(p=>[row,...p.filter(item=>item.id!==clean.id)]);
      setClientDraft(clientBlank());
    },wasEditing?'Client updated.':'Client saved.')}
    else{setClients(p=>[row,...p.filter(x=>x.id!==row.id)]);setClientDraft(clientBlank());setSuccess('Client saved for this session only.')}
  };
  const removeClient=async(client:ClientRecord)=>{
-   if(busy||!window.confirm('Delete "'+client.legal_name+'" from the client directory? Unsigned discovery drafts will be kept. Contracts and active offers are protected.'))return;
+   if(busy||!window.confirm('Permanently delete "'+client.legal_name+'" and any linked, unshared discovery drafts? Contracts, approved offers and shared links will block deletion. This cannot be undone.'))return;
    if(connected){
      await action(async()=>{
        await deleteClient(client.id);
        await trackAudit('client',client.id,'client.deleted');
-       setClients(await listClients());
-       setAudit(await listAudit());
+       setClients(prev=>prev.filter(item=>item.id!==client.id));
        if(clientDraft.id===client.id)setClientDraft(clientBlank());
-     },'Client deleted from the directory. Discovery drafts were preserved.');
+     },'Client permanently deleted from the database, including linked unshared drafts.');
    }else{
      setClients(prev=>prev.filter(item=>item.id!==client.id));
      if(clientDraft.id===client.id)setClientDraft(clientBlank());
@@ -75,8 +79,7 @@ export default function WorkspaceAdmin({connected,identityId,identityEmail,initi
    if(connected){void action(async()=>{
      await saveClause(clean);
      await trackAudit('clause',clean.id,wasEditing?'clause.updated':'clause.created');
-     setClauses(await listClauses());
-     setAudit(await listAudit());
+     setClauses(p=>[clean,...p.filter(item=>item.id!==clean.id)]);
      setClauseDraft(clauseBlank());
    },wasEditing?'Clause updated.':'Clause saved.')}
    else{setClauses(p=>[clean,...p.filter(x=>x.id!==clean.id)]);setClauseDraft(clauseBlank());setSuccess('Clause saved for this session only.')}

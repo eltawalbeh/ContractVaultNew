@@ -4,7 +4,7 @@ import OfferPreview from './OfferPreview';
 import ClientLinkTools from './ClientLinkTools';
 import {formatMoney,type ContractData,type Currency,type WebsiteType} from '../data/template';
 import {buildOffer,newEngagement,offerTotal,questionsFor,requiredAnswersMissing,SERVICE_LABELS,toContractDraft,type Engagement,type OfferSnapshot} from '../workflow/model';
-import {archiveEngagement,listEngagements,persistEngagement} from '../neon/repository';
+import {archiveEngagement,deleteDiscoveryDraft,listEngagements,persistEngagement} from '../neon/repository';
 import {errorMessage} from '../neon/client';
 import {listClients,saveClient,type ClientRecord} from '../admin/repository';
 import {validateClientInput} from '../admin/helpers';
@@ -25,6 +25,7 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
  const [clientBusy,setClientBusy]=useState(false);
  const [clientMessage,setClientMessage]=useState('');
  const pending=useRef(new Map<string,Engagement>());
+ const lastSaved=useRef(new Map<string,Engagement>());
  const syncTimer=useRef<number|undefined>(undefined);
  const writing=useRef(false);
  const inFlight=useRef<Promise<void>|null>(null);
@@ -42,6 +43,7 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
   let alive=true;
   Promise.all([listEngagements(),listClients()]).then(([items,clients])=>{
     if(!alive)return;
+    lastSaved.current=new Map(items.map(item=>[item.id,item]));
     setDirectoryClients(clients);setEngagements(items);setSelectedId(items[0]?.id||null);setSync('saved');
   }).catch(e=>{if(alive){setSync('error');setSyncError(errorMessage(e))}})
     .finally(()=>{if(alive)setLoading(false)});
@@ -51,12 +53,16 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
   if(!connected)return;
   if(writing.current){if(inFlight.current)await inFlight.current;return;}
   window.clearTimeout(syncTimer.current);
+  if(pending.current.size===0)return;
   writing.current=true;setSync('saving');setSyncError('');
   const work=(async()=>{try{
    while(pending.current.size){
     const [id,item]=pending.current.entries().next().value as [string,Engagement];
     pending.current.delete(id);
-    try{await persistEngagement(item)}catch(e){pending.current.set(id,item);throw e}
+    const previous=lastSaved.current.get(id);
+    if(previous&&JSON.stringify(previous)===JSON.stringify(item))continue;
+    try{await persistEngagement(item,previous);lastSaved.current.set(id,item)}
+    catch(e){pending.current.set(id,item);throw e}
    }
    setSync('saved');
   }catch(e){setSync('error');setSyncError(errorMessage(e))}
@@ -65,10 +71,18 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
  };
  const schedule=(item:Engagement)=>{
   if(!connected)return;
+  const previous=lastSaved.current.get(item.id);
+  if(previous&&JSON.stringify(previous)===JSON.stringify(item)){
+    pending.current.delete(item.id);
+    if(!pending.current.size){window.clearTimeout(syncTimer.current);setSync('saved')}
+    return;
+  }
   pending.current.set(item.id,item);setSync('unsaved');
   window.clearTimeout(syncTimer.current);
-  syncTimer.current=window.setTimeout(()=>{void flush()},700);
+  syncTimer.current=window.setTimeout(()=>{void flush()},2500);
  };
+ // Ensure the last edit is flushed when navigating away from this module.
+ useEffect(()=>()=>{window.clearTimeout(syncTimer.current);if(connected&&pending.current.size)void flush()},[connected]);
  const save=(items:Engagement[],changed?:Engagement)=>{
   setEngagements(items);
   if(connected){if(changed)schedule(changed)}
@@ -82,7 +96,7 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
   save(engagements.map(e=>e.id===current.id?updated:e),updated);
  };
  const begin=()=>{
-  const item=newEngagement();save([item,...engagements],item);
+  const item=newEngagement();save([item,...engagements]);
   setSelectedId(item.id);setStage('discovery');setVerifyApproval(false);setShowClientPreview(false);setClientMessage('');
  };
  const selectDirectoryClient=(id:string)=>{
@@ -114,7 +128,8 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
     save(engagements.map(e=>e.id===current.id?updated:e),updated);
     await flush();
     if(pending.current.size||writing.current)throw new Error('Client was created, but linking the discovery could not be confirmed. Refresh and select the client from the directory.');
-    setDirectoryClients(await listClients());
+    setDirectoryClients(prev=>[{id,legal_name:current.clientName.trim(),company_name:current.companyName.trim()||null,
+      email:current.clientEmail.trim()||null,phone:null,address:null,created_at:new Date().toISOString()},...prev]);
     setClientMessage('Client saved to the directory and linked to this discovery.');
   }catch(e){setClientMessage(errorMessage(e))}finally{setClientBusy(false)}
  };
@@ -140,11 +155,25 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
  const recordApproval=()=>{if(connected||!current?.offer||!verifyApproval)return;patch({offer:{...current.offer,status:'approved'},approvedExternallyAt:new Date().toISOString()});setStage('contract')};
  const newRevision=()=>{if(!current?.offer)return;const old=current.offer;const updated=buildOffer(current,old.basePrice,old.currency,old.deliveryWeeks,old.lines);patch({offer:{...updated,terms:old.terms},history:[...current.history,old],approvedExternallyAt:undefined});setStage('offer');setVerifyApproval(false)};
  const deleteItem=async()=>{
-  if(!current||!window.confirm(connected?'Archive this engagement? Existing offers and audit records will remain protected.':'Remove this session-only engagement? This cannot be undone.'))return;
+  if(!current)return;
+  const preserveHistory=Boolean(current.offer&&current.offer.status!=='draft');
+  const message=connected
+    ?preserveHistory?'Archive this shared engagement? Its client history will remain protected.':
+      'Permanently delete this unsigned discovery draft and any unshared draft offer? This cannot be undone.'
+    :'Remove this session-only discovery? This cannot be undone.';
+  if(!window.confirm(message))return;
   if(connected){
-   await flush();
-   if(pending.current.size)return;
-   try{await archiveEngagement(current.id)}catch(e){setSync('error');setSyncError(errorMessage(e));return}
+    window.clearTimeout(syncTimer.current);
+    pending.current.delete(current.id);
+    if(inFlight.current)await inFlight.current;
+    pending.current.delete(current.id);
+    try{
+      if(lastSaved.current.has(current.id)){
+        if(preserveHistory)await archiveEngagement(current.id);
+        else await deleteDiscoveryDraft(current.id);
+      }
+      lastSaved.current.delete(current.id);
+    }catch(e){setSync('error');setSyncError(errorMessage(e));return}
   }
   const next=engagements.filter(e=>e.id!==current.id);
   save(next);setSelectedId(next[0]?.id||null);setStage('discovery');
@@ -161,7 +190,7 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
   try{
     setLoading(true);
     const latest=await listEngagements();
-    setEngagements(latest);
+    lastSaved.current=new Map(latest.map(item=>[item.id,item]));setEngagements(latest);
     if(!latest.some(e=>e.id===selectedId))setSelectedId(latest[0]?.id||null);
     setSync('saved');setSyncError('');
   }catch(e){setSync('error');setSyncError(errorMessage(e))}finally{setLoading(false)}
@@ -174,14 +203,14 @@ export default function EngagementStudio({onCreateContract,connected}:WorkspaceP
  const offerLines=offer?.lines||[];
  const phases=[{id:'discovery' as Stage,label:'Discovery',icon:ClipboardList},{id:'offer' as Stage,label:'Service Offer',icon:FileText},{id:'contract' as Stage,label:'Contract',icon:FileSignature}];
  return <div className="studio">
-  <div className="studio-heading"><div><span className="eyebrow">CLIENT ENGAGEMENT · PHASES 02—04</span><h1>From discovery to agreement.</h1><p>Ask the right questions, prepare a service offer, then draft the contract.</p></div><div className="studio-actions">{connected&&<button type="button" className="action outline" onClick={()=>void refreshCloud()}><RotateCcw size={16}/> Refresh client responses</button>}<button className="action dark" type="button" onClick={begin}><Plus size={17}/> New engagement</button></div></div>
+  <div className="studio-heading"><div><span className="eyebrow">CLIENT ENGAGEMENT · PHASES 02—04</span><h1>From discovery to agreement.</h1><p>Ask the right questions, prepare a service offer, then draft the contract.</p></div><div className="studio-actions">{connected&&<><button type="button" className="action outline" onClick={()=>void refreshCloud()}><RotateCcw size={16}/> Refresh client responses</button><button type="button" className="action outline" disabled={loading||sync==='saved'||sync==='saving'} onClick={()=>void flush()}><Check size={16}/> Save draft now</button></>}<button className="action dark" type="button" onClick={begin}><Plus size={17}/> New engagement</button></div></div>
   <div className="studio-alert"><Info size={18}/><div><strong>{'Client discovery and offer workspace'}</strong><p>{'Client questionnaires and offer approval can be shared with expiring links. Signatures are completed from a fixed contract version.'}</p></div></div>
-  {connected&&<div className="studio-sync" role="status"><span>{loading?'Loading from Neon…':sync==='saved'?'Cloud changes saved':sync==='saving'?'Saving to Neon…':sync==='unsaved'?'Unsaved changes':'Cloud save failed'}</span>{sync==='error'&&<><span>{syncError}</span><button className="action outline" type="button" onClick={()=>void flush()}>Retry saving</button></>}</div>}
+  {connected&&<div className="studio-sync" role="status"><span>{loading?'Loading from Neon…':sync==='saved'?'Cloud changes saved':sync==='saving'?'Saving to Neon…':sync==='unsaved'?'Pending changes · auto-save after 2.5 s idle':'Cloud save failed'}</span>{sync==='error'&&<><span>{syncError}</span><button className="action outline" type="button" onClick={()=>void flush()}>Retry saving</button></>}</div>}
   <div className="studio-layout"><aside className="studio-list"><div className="studio-list-title">Engagements <span>{engagements.length}</span></div>{engagements.length===0&&<p className="studio-muted">Start your first client discovery.</p>}{engagements.map(e=><button type="button" className={`studio-list-item ${e.id===selectedId?'selected':''}`} onClick={()=>{setSelectedId(e.id);setStage('discovery');setVerifyApproval(false)}} key={e.id}><strong>{e.clientName||'New client'}</strong><small>{SERVICE_LABELS[e.service]} · {e.offer?.status||'discovery'}</small></button>)}</aside>
   <div className="studio-main">{!current?<div className="studio-empty"><ClipboardList size={40}/><h2>Start with the client's needs.</h2><p>Interview the client yourself, or preview a questionnaire with simple choices.</p><button className="action dark" type="button" onClick={begin}><Plus size={16}/> Start discovery</button></div>:<>
    <div className="studio-progress">{phases.map((p,i)=>{const Icon=p.icon;const enabled=i===0||(i===1&&!!offer)||(i===2&&offer?.status==='approved');return <button key={p.id} disabled={!enabled} className={`studio-phase ${stage===p.id?'current':''}`} type="button" onClick={()=>setStage(p.id)}><Icon size={16}/><span>{p.label}</span>{i<2&&<ArrowRight size={13}/>}</button>})}</div>
    {stage==='discovery'&&<div className="studio-section">
-    <div className="studio-section-head"><h2>01 · Discovery & Interview</h2><div className="studio-actions"><button className="action outline" type="button" onClick={()=>setShowClientPreview(!showClientPreview)}>{showClientPreview?'Back to provider view':'Preview client questionnaire'}</button><button title={connected?'Archive engagement':'Delete engagement'} className="action subtle" onClick={deleteItem}><Trash2 size={16}/></button></div></div>
+    <div className="studio-section-head"><h2>01 · Discovery & Interview</h2><div className="studio-actions"><button className="action outline" type="button" onClick={()=>setShowClientPreview(!showClientPreview)}>{showClientPreview?'Back to provider view':'Preview client questionnaire'}</button><button title={connected&&offer&&offer.status!=='draft'?'Archive shared engagement':'Permanently delete unsigned draft'} className="action subtle" onClick={deleteItem}><Trash2 size={16}/></button></div></div>
     {!showClientPreview&&<div className="studio-field-grid"><label>Client full legal name <input value={current.clientName} onChange={x=>patch({clientName:x.target.value})} placeholder="Client legal name"/></label><label>Client email <input type="email" value={current.clientEmail} onChange={x=>patch({clientEmail:x.target.value})} placeholder="name@example.com"/></label><label>Company (optional) <input value={current.companyName} onChange={x=>patch({companyName:x.target.value})} placeholder="Company name"/></label><label>Service category <select value={current.service} onChange={x=>{patch({service:x.target.value as WebsiteType});setBasePrice(850)}}>{Object.entries(SERVICE_LABELS).map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></div>}
     {connected&&!showClientPreview&&<div className="studio-client-link">
       <label>Client directory (optional) <select aria-label="Select existing client" value={current.clientId||''} disabled={clientBusy||Boolean(current.offer&&current.offer.status!=='draft')} onChange={e=>selectDirectoryClient(e.target.value)}><option value="">Discovery draft — no directory client linked</option>{directoryClients.map(c=><option key={c.id} value={c.id}>{c.legal_name}{c.company_name?` · ${c.company_name}`:''}</option>)}</select></label>

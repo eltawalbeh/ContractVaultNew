@@ -18,7 +18,7 @@ export async function listEngagements():Promise<Engagement[]>{
   });
 }
 
-export async function persistEngagement(item:Engagement):Promise<void>{
+export async function persistEngagement(item:Engagement,previous?:Engagement):Promise<void>{
   const db=requireNeon();
   // Discovery drafts never create directory clients. Linking requires explicit Save to Clients.
   const linkedClientId=item.clientId||null;
@@ -32,7 +32,7 @@ export async function persistEngagement(item:Engagement):Promise<void>{
     updated_at:new Date().toISOString()
   },{onConflict:'id'});
   assert(null,error);
-  if(item.offer){
+  if(item.offer&&(JSON.stringify(item.offer)!==JSON.stringify(previous?.offer)||item.clientId!==previous?.clientId)){
     const {error:offerError}=await db.from('cv_offers').upsert({
       id:item.id,discovery_id:item.id,client_id:linkedClientId,title:item.offer.title,
       status:item.offer.status,current_version:item.offer.version,
@@ -50,6 +50,12 @@ export async function persistEngagement(item:Engagement):Promise<void>{
       }
     }
   }
+}
+
+export async function deleteDiscoveryDraft(id:string):Promise<void>{
+  const {data,error}=await requireNeon().rpc('cv_delete_discovery_draft',{p_discovery_id:id});
+  assert(data,error);
+  if(data!==true)throw new Error('Permanent draft deletion was not confirmed.');
 }
 
 export async function archiveEngagement(id:string):Promise<void>{
