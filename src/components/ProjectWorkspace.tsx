@@ -15,7 +15,7 @@ const today=()=>new Date().toISOString();
 function loadDemo(){try{const value=sessionStorage.getItem(demoKey);if(value)return JSON.parse(value) as ProjectBundle}catch{}return createDemoBundle()}
 const initialTask=(projectId:string,title:string):ProjectTask=>({id:crypto.randomUUID(),projectId,title,description:'',status:'todo',priority:'normal',dueDate:null,position:Date.now(),createdAt:today(),updatedAt:today()});
 export default function ProjectWorkspace({connected}:Props){
- const [projects,setProjects]=useState<{id:string;name:string;reference:string;status:string}[]>([]);
+ const [projects,setProjects]=useState<{id:string;name:string;reference:string;status:string;contractId:string|null}[]>([]);
  const [bundle,setBundle]=useState<ProjectBundle|null>(null);
  const [sampleMode,setSampleMode]=useState(!connected);
  const [signed,setSigned]=useState<{id:string;reference:string;title:string;status:string}[]>([]);
@@ -29,7 +29,7 @@ export default function ProjectWorkspace({connected}:Props){
  const [clientEmail,setClientEmail]=useState('');
  const [clientEvents,setClientEvents]=useState<Array<{decision:string;created_at:string;detail:Record<string,unknown>}>>([]);
  useEffect(()=>{
-  if(!connected){const demo=loadDemo();setSampleMode(true);setBundle(demo);setProjects([{id:demo.project.id,name:demo.project.name,reference:demo.project.reference,status:demo.project.status}]);return}
+  if(!connected){const demo=loadDemo();setSampleMode(true);setBundle(demo);setProjects([{id:demo.project.id,name:demo.project.name,reference:demo.project.reference,status:demo.project.status,contractId:null}]);return}
   let alive=true;
   Promise.all([listProjects(),listSignedContracts()]).then(([p,s])=>{if(alive){setProjects(p);setSigned(s);if(p.length)void loadProject(p[0].id).then(v=>{if(alive)setBundle(v)})}}).catch(e=>{if(alive)setError(errorMessage(e))});return()=>{alive=false};
  },[connected]);
@@ -57,9 +57,10 @@ export default function ProjectWorkspace({connected}:Props){
  const choose=async(id:string)=>{if(!connected||sampleMode)return;setBusy(true);setError('');try{setBundle(await loadProject(id));setSampleMode(false);setTab('tasks')}catch(e){setError(errorMessage(e))}finally{setBusy(false)}};
  const activate=async()=>{
   if(!contractId)return;const signedContract=signed.find(c=>c.id===contractId);if(!signedContract)return;
+  if(projects.some(p=>p.contractId===contractId)){setError('This signed agreement already has a project. Open the existing project instead.');return;}
   setBusy(true);setError('');try{
    const draft=await getContractDraft(contractId);const project=createProjectFromSignedContract({...signedContract,client:draft.client.name,currency:draft.finance.currency,budget:calcTotals(draft).total});
-   await saveProject(project);const loaded=await loadProject(project.id);setBundle(loaded);setSampleMode(false);setProjects(p=>[{id:project.id,name:project.name,status:project.status,reference:project.reference},...p]);setContractId('');
+   await saveProject(project);const loaded=await loadProject(project.id);setBundle(loaded);setSampleMode(false);setProjects(p=>[{id:project.id,name:project.name,status:project.status,reference:project.reference,contractId:project.contractId},...p]);setContractId('');
   }catch(e){setError(errorMessage(e))}finally{setBusy(false)};
  };
  const addTask=(title:string,priority:TaskPriority,dueDate:string|null)=>{if(!bundle||!title.trim())return;const task={...initialTask(bundle.project.id,title),priority,dueDate};patch(p=>({...p,tasks:[...p.tasks,task]}));void persist(()=>saveTask(task))};
@@ -72,12 +73,13 @@ export default function ProjectWorkspace({connected}:Props){
  const togglePayment=(p:ProjectPayment)=>{const next={...p,status:p.status==='paid'?'due':'paid',paidAt:p.status==='paid'?null:today()} as ProjectPayment;patch(b=>({...b,payments:b.payments.map(x=>x.id===p.id?next:x)}));void persist(()=>savePayment(next))};
  const addChange=()=>{if(!bundle||!changeName.trim())return;const c:ChangeRequest={id:crypto.randomUUID(),projectId:bundle.project.id,title:changeName.trim(),description:'',amount:0,status:'requested',createdAt:today()};patch(b=>({...b,changes:[c,...b.changes]}));setChangeName('');void persist(()=>saveChangeRequest(c))};
  const changeStatus=(c:ChangeRequest,status:ChangeRequest['status'])=>{const next={...c,status};patch(b=>({...b,changes:b.changes.map(x=>x.id===c.id?next:x)}));void persist(()=>saveChangeRequest(next))};
+ const availableSigned=signed.filter(c=>!projects.some(p=>p.contractId===c.id));
  const progress=bundle?projectProgress(bundle.tasks):0;
  const payments=bundle?paymentOverview(bundle.payments):{contracted:0,collected:0,outstanding:0};
  return <div className="project-workspace">
   <div className="page-head"><div><span className="eyebrow">PHASE 05 · PROJECT DELIVERY</span><h1>Project Workspace</h1><p>Turn signed agreements into tasks, milestones, payments and controlled changes.</p></div><button className="action outline" disabled={busy} onClick={()=>void refresh()}>Refresh client approvals</button></div>
   {error&&<div role="alert" className="studio-validation">{error}</div>}
-  {connected&&<div className="project-launch pane"><div><strong>Activate a signed agreement</strong><p>Projects can only be activated from a contract marked signed. There is no signature shortcut or fabricated approval.</p></div><select aria-label="Signed contract" value={contractId} onChange={e=>setContractId(e.target.value)}><option value="">{signed.length?'Select signed contract':'No signed contracts available'}</option>{signed.map(c=><option key={c.id} value={c.id}>{c.reference} · {c.title}</option>)}</select><button className="action dark" disabled={!contractId||busy} onClick={()=>void activate()}><Plus size={15}/> Activate project</button></div>}
+  {connected&&<div className="project-launch pane"><div><strong>Activate a signed agreement</strong><p>Projects can only be activated from a contract marked signed. There is no signature shortcut or fabricated approval.</p></div><select aria-label="Signed contract" value={contractId} onChange={e=>setContractId(e.target.value)}><option value="">{availableSigned.length?'Select signed contract':'No unassigned signed contracts available'}</option>{availableSigned.map(c=><option key={c.id} value={c.id}>{c.reference} · {c.title}</option>)}</select><button className="action dark" disabled={!contractId||busy||!availableSigned.some(c=>c.id===contractId)} onClick={()=>void activate()}><Plus size={15}/> Activate project</button></div>}
   {connected&&projects.length>0&&<div className="project-switcher"><label htmlFor="project-picker">Open project</label><select id="project-picker" value={bundle?.project.id||''} onChange={e=>void choose(e.target.value)}>{projects.map(p=><option key={p.id} value={p.id}>{p.name} · {p.reference}</option>)}</select></div>}
   {!bundle?<div className="pane project-empty"><FolderKanban size={32}/><h2>No active projects yet</h2><p>Once a contract is signed, activate a project here. The contract terms will be the basis for delivery tracking.</p></div>:<>
    <div className="project-summary pane"><div><span className="eyebrow">{bundle.project.reference}</span><h2>{bundle.project.name}</h2><p>{bundle.project.client} · {bundle.project.status==='active'?'Active':bundle.project.status==='on_hold'?'On hold':'Completed'}{sampleMode?' · Example data':''}</p></div><div className="project-summary-side"><strong>{progress}%</strong><small>Tasks completed</small><div className="project-progress"><span style={{width:`${progress}%`}}/></div></div><div className="project-summary-pay"><strong>{formatMoney(payments.collected,bundle.project.currency as Currency)}</strong><small>Recorded as collected</small><strong>{formatMoney(payments.outstanding,bundle.project.currency as Currency)}</strong><small>Outstanding</small></div></div>

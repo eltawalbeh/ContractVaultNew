@@ -315,7 +315,7 @@ function ContractVaultApp({identity}:{identity:WorkspaceIdentity}){
       </>}
       {screen==='sealed-contract'&&sealedDoc&&<>
         <div className="cv-sealed-head"><button className="action outline" onClick={()=>{setScreen('contracts');void refreshContracts()}}>Back to contracts</button><div><strong>Fixed agreement version</strong><p>Electronic attestations and document fingerprint are recorded in your workspace.</p></div><button className="action dark" onClick={()=>window.print()}><Printer size={16}/> Print agreement</button></div>
-        <ContractPreview data={sealedDoc} language={sealedDoc.project.languageAr&&!sealedDoc.project.languageEn?'ar':'en'}/>
+        <ContractPreview data={sealedDoc} language={sealedDoc.project.languageAr&&!sealedDoc.project.languageEn?'ar':'en'} status={cloudContracts.find(c=>c.id===selectedContractId)?.status||'awaiting_signatures'}/>
         {selectedContractId&&cloudContracts.some(c=>c.id===selectedContractId)&&<ContractActions contract={cloudContracts.find(c=>c.id===selectedContractId)!} onUpdated={refreshContracts}/>}
       </>}
       {screen==='other'&&<><Head title={navLabel} desc="This section requires a connected, authenticated Neon workspace."/><Card className="coming-soon"><div className="empty-symbol"><Cloud size={30}/></div><h2>Coming in the connected version</h2><p>{navLabel==='My Contracts'?'Saved drafts, recipients, statuses, signed documents and audit trails will be managed here.':`${navLabel} will become available when authentication and the database are connected.`}</p><button className="action dark" onClick={startBuilder}><Layers3 size={17}/> Open service builder</button></Card></>}
