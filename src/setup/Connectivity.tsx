@@ -2,9 +2,9 @@ import {useEffect,useState} from 'react';
 import {Database} from 'lucide-react';
 import {requireNeon,neonDataApiUrl,neonAuthUrl} from '../neon/client';
 import {hostname,lookup,probe,workspace} from './runtime';
-import {home,normalizeHost,registry,validate,urls} from './config';
+import {isOwnerHost,normalizeHost,registry,validate,urls} from './config';
 async function admin(action:string,host:string){
- if(hostname!==home)throw Error('Open the original workspace.');
+ if(!isOwnerHost(hostname))throw Error('Open the original workspace.');
  const {data}=await requireNeon().auth.getSession();
  const token=data?.session?.token;
  if(!token)throw Error('Sign in again.');
@@ -18,13 +18,13 @@ export default function Connectivity(){
  const [owner,setOwner]=useState(false),[host,setHost]=useState('');
  const [notice,setNotice]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false);
  useEffect(()=>{
-  if(hostname===home)void admin('check','').then(v=>setOwner(v==='ok')).catch(()=>setOwner(false));
+  if(isOwnerHost(hostname))void admin('check','').then(v=>setOwner(v==='ok')).catch(()=>setOwner(false));
  },[]);
  async function run(action:string){
   setNotice('');setBusy(true);setCode('');
   try{
    if(action==='test'){
-    await probe(validate(neonDataApiUrl!,neonAuthUrl!,hostname!==home&&hostname!=='localhost'&&hostname!=='127.0.0.1'));
+    await probe(validate(neonDataApiUrl!,neonAuthUrl!,!isOwnerHost(hostname)&&hostname!=='localhost'&&hostname!=='127.0.0.1'));
     setNotice('Neon Auth and Contract Vault Data API verified.');return;
    }
    const target=normalizeHost(host);

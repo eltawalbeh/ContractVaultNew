@@ -2,7 +2,9 @@
 export type TenantEndpoints={databaseUrl:string|undefined;authUrl:string|undefined;error:string|null;isDevelopment:boolean};
 export const DEVELOPMENT_DATA_ENDPOINT='https://ep-billowing-mountain-bae5swjx.c-8.eu-central-1.aws.neon.tech/contractvault';
 export const DEVELOPMENT_AUTH_URL='https://ep-billowing-mountain-bae5swjx.neonauth.c-8.eu-central-1.aws.neon.tech/contractvault/auth';
-const devHosts=new Set(['contractv.figma.site','localhost','127.0.0.1']);
+const ownerHosts=new Set(['contractv.figma.site','nougat-crumb-98566310.figma.site']);
+export function isOwnerHost(host:string){return ownerHosts.has(host.toLowerCase())}
+const devHosts=new Set([...ownerHosts,'localhost','127.0.0.1']);
 const clean=(value:string|undefined)=>value?.trim()||undefined;
 function validPublicEndpoint(raw:string,kind:'data'|'auth'):boolean{
  try{

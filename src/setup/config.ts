@@ -1,10 +1,10 @@
-import {DEVELOPMENT_DATA_ENDPOINT} from '../neon/tenant-config';
+import {DEVELOPMENT_DATA_ENDPOINT,isOwnerHost} from '../neon/tenant-config';
 export type Site={name:string;base:string};
-export const home='contractv.figma.site';
+export {isOwnerHost};
 export const registry=DEVELOPMENT_DATA_ENDPOINT.replace('.','.apirest.').replace('/contractvault','/cv_registry/rest/v1');
 export function normalizeHost(value:string){
  const host=value.trim().toLowerCase().replace(/^https:\/\//,'').replace(/\/$/,'');
- if(host===home||host.length>253||!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host))
+ if(isOwnerHost(host)||host.length>253||!/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host))
   throw Error('Enter the new site hostname, without paths or ports.');
  return host;
 }
