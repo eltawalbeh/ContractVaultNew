@@ -16,3 +16,13 @@
 .cv-setup [role=alert]{background:#fff2ed;color:#963c19}
 .cv-connect .cv-tools{display:flex;gap:8px;flex-wrap:wrap}
 .cv-connect code{overflow-wrap:anywhere;user-select:all}
+
+.cv-setup-help{display:grid;gap:10px;min-width:0;margin-top:22px;padding-top:18px;border-top:1px solid #dce7e6}
+.cv-setup-help strong{display:flex;align-items:center;gap:7px;color:#155953}
+.cv-setup-help summary{cursor:pointer;color:#096b63;font-size:14px;font-weight:600;padding:5px 0}
+.cv-setup-help textarea{box-sizing:border-box;display:block;min-width:0;width:100%;border:1px solid #c7d8d6;border-radius:9px;padding:10px;background:#fff;color:#183736;resize:vertical;font:14px/1.5 monospace}
+.cv-setup-help details,.cv-setup-help label{min-width:0}
+.cv-setup-help details label,.cv-setup-help details small{margin-top:8px}
+.cv-setup-help details small{display:block;font-weight:600}
+.cv-setup-help button:focus-visible,.cv-setup-help summary:focus-visible,.cv-setup-help textarea:focus{outline:2px solid #13897f;outline-offset:2px}
+.cv-setup-help small{overflow-wrap:anywhere}

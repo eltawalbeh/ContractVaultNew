@@ -1,3 +1,4 @@
+import SetupHelp from './SetupHelp';
 import {useState} from 'react';
 import {Database,ShieldCheck} from 'lucide-react';
 import {hostname,probe,save,managed,workspace} from './runtime';
@@ -10,6 +11,17 @@ export default function Setup({failed=false}:{failed?:boolean}){
  const [code,setCode]=useState('');
  const [checked,setChecked]=useState<Site>();
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ function importSettings(text:string){
+  setError('');
+  try{
+   if(text.length>4096)throw Error();
+   const item=JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i,'$1'));
+   if(!item||Object.keys(item).sort().join(',')!=='auth,data,name'||typeof item.name!=='string'||!item.name.trim()||item.name.length>70)throw Error();
+   validate(item.data,item.auth);
+   setName(item.name.trim());setData(item.data.trim());setAuth(item.auth.trim());setChecked(undefined);setCode('');
+   return true;
+  }catch{setError('Use valid settings JSON with name, data and auth only.');return false}
+ }
  async function submit(){
   if(busy)return;
   setBusy(true);setError('');
@@ -33,7 +45,7 @@ export default function Setup({failed=false}:{failed?:boolean}){
   <form onSubmit={e=>{e.preventDefault();void submit()}}>
    {checked?<><div role="status"><strong>{checked.name}</strong><br/>Neon Auth and Contract Vault Data API verified.</div>
     <label>Activation code<input type="password" autoComplete="off" required value={code} onChange={e=>setCode(e.target.value.trim())} placeholder="32-character code" pattern="[a-f0-9]{32}"/></label>
-    <small>Generate a code for this domain in the original workspace under Settings → Database &amp; connectivity. Saving applies to everyone on this domain.</small>
+    <small>Ask the person who shared Contract Vault for a code for <b>{hostname}</b>. They can generate it under Settings → Database &amp; connectivity. It expires in 20 minutes.</small>
     <button type="button" disabled={busy} className="secondary" onClick={()=>{setChecked(undefined);setError('');setCode('')}}>Edit details</button></>:
     <fieldset disabled={busy}>
      <label>Workspace name<input required maxLength={70} placeholder="Agency name" value={name} onChange={e=>setName(e.target.value)}/></label>
@@ -43,10 +55,7 @@ export default function Setup({failed=false}:{failed?:boolean}){
       const file=e.target.files?.[0];if(!file)return;
       try{
        if(file.size>4096)throw Error();
-       const item=JSON.parse(await file.text());
-       validate(item.data,item.auth);
-       if(typeof item.name!=='string'||item.name.length>70)throw Error();
-       setName(item.name);setData(item.data);setAuth(item.auth);setChecked(undefined);setError('');
+       importSettings(await file.text());
       }catch{setError('Choose a valid workspace settings JSON file.')}
      }}/></label>
      <small>Use public HTTPS URLs for a prepared Neon workspace. Never paste a password or Postgres connection string.</small>
@@ -54,5 +63,6 @@ export default function Setup({failed=false}:{failed?:boolean}){
    {error&&<div role="alert">{error}</div>}
    <button disabled={busy}><Database size={17}/>{busy?'Please wait…':checked?'Save & continue':'Test connection'}</button>
   </form>}
+  {!failed&&!checked&&!busy&&<SetupHelp onImport={importSettings}/>}
  </section></main>
 }
