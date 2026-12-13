@@ -1,18 +1,16 @@
 import {createClient} from '@neon/neon-js';
-import {DEVELOPMENT_DATA_ENDPOINT,resolveTenantEndpoints} from './tenant-config';
+import {DEVELOPMENT_DATA_ENDPOINT} from './tenant-config';
+import {endpoints as resolveRuntime} from '../setup/runtime';
 
 export const developmentNeonUrl=DEVELOPMENT_DATA_ENDPOINT;
-const hostname=typeof window==='undefined'?'':window.location.hostname;
-const dataEnv=import.meta.env.VITE_NEON_DATABASE_URL as string|undefined;
-const authEnv=import.meta.env.VITE_NEON_AUTH_URL as string|undefined;
-const endpoints=resolveTenantEndpoints(hostname,dataEnv,authEnv);
+const endpoints=resolveRuntime();
 export const neonConfigurationError=endpoints.error;
 export const neonAuthUrl=endpoints.authUrl;
 export const neonDataApiUrl=endpoints.databaseUrl;
 export const neonConfigured=Boolean(endpoints.databaseUrl&&endpoints.authUrl&&!endpoints.error);
 // Keep the existing, verified dev auth behavior. Dedicated instances must bind both endpoints explicitly.
 export const neon=neonConfigured
-  ? (!dataEnv&&!authEnv&&endpoints.isDevelopment
+  ? (endpoints.isDevelopment
     ? createClient(endpoints.databaseUrl!)
     : createClient({auth:{url:endpoints.authUrl!},dataApi:{url:endpoints.databaseUrl!}}))
   : null;

@@ -1,3 +1,4 @@
+import {workspace} from '../setup/runtime';
 import {useEffect,useState,type ReactNode,type FormEvent} from 'react';
 import {LockKeyhole,ShieldCheck,LogIn,KeyRound} from 'lucide-react';
 import {getWorkspaceIdentity,neon,neonConfigured,neonAuthUrl,errorMessage,type WorkspaceIdentity} from '../neon/client';
@@ -97,7 +98,7 @@ export default function AuthGate({children}:Props){
   return <main className="cv-auth-page"><section className="cv-auth-panel" aria-label="Secure sign-in">
     <div className="cv-auth-mark"><LockKeyhole size={26}/></div>
     <span className="eyebrow">PRIVATE CONTRACT WORKSPACE</span>
-    <h1>{view==='reset'?'Choose a password':view==='request'?'Set or reset password':'Welcome back.'}</h1>
+    <h1>{view==='reset'?'Choose a password':view==='request'?'Set or reset password':workspace?.name||'Welcome back.'}</h1>
     <p>{view==='reset'?'Enter a new password for your Contract Vault account.':view==='request'?'Get a one-time password setup email. Afterward, use your password to sign in without sending emails.':'Sign in with your email and password. Email links remain optional.'}</p>
     {view==='login'&&<form onSubmit={submitPassword} className="cv-auth-form">
       <label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label>

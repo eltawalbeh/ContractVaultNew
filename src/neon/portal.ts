@@ -6,7 +6,7 @@ export type ClientPortalInfo={kind:ClientLinkKind;version:number;recipient_email
 export type ClientPortalReply={ok:true;decision:string;kind:ClientLinkKind;recorded_at:string};
 export type SignatureProof={side:'provider'|'client';signer_name:string;signer_email:string;document_sha256:string;signed_at:string;version:number};
 
-const dataApi=neonDataApiUrl;
+const dataApi=neonDataApiUrl&&!neonDataApiUrl.includes('.apirest.')?neonDataApiUrl.replace('.','.apirest.')+'/rest/v1':neonDataApiUrl;
 const portalClient=dataApi&&neonAuthUrl?createClient({
   auth:{url:neonAuthUrl,allowAnonymous:true},
   dataApi:{url:dataApi}

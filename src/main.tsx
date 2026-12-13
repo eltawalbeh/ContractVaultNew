@@ -1,6 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import App from './App';
+import {boot} from './setup/runtime';
+import Setup from './setup/Setup';
+import './setup/setup.css';
 import './styles.css';
 
 type BootState = {failed: boolean};
@@ -24,4 +26,10 @@ class AppErrorBoundary extends React.Component<{children: React.ReactNode}, Boot
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Contract Vault mount element #root is missing');
-ReactDOM.createRoot(root).render(<React.StrictMode><AppErrorBoundary><App /></AppErrorBoundary></React.StrictMode>);
+const view=ReactDOM.createRoot(root);
+async function start(){
+ const configured=await boot();
+ const Screen=configured?(await import('./App')).default:Setup;
+ view.render(<React.StrictMode><AppErrorBoundary><Screen /></AppErrorBoundary></React.StrictMode>);
+}
+start().catch(()=>view.render(<Setup failed/>));

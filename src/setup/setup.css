@@ -1,0 +1,18 @@
+.cv-setup{min-height:100dvh;display:grid;place-items:center;padding:24px 16px;background:radial-gradient(ellipse at top,#dfefed,transparent 68%),#f6f8f8;color:#163739;font:15px/1.5 system-ui,sans-serif}
+.cv-setup section{width:min(100%,480px);box-sizing:border-box;background:white;padding:clamp(20px,5vw,38px);border:1px solid #dae5e4;border-radius:20px;box-shadow:0 20px 60px #1238370d;min-width:0}
+.cv-setup h1{font-size:clamp(22px,5vw,28px);letter-spacing:-.04em;margin:26px 0 2px;line-height:1.25}
+.cv-mark,.cv-setup button{display:flex;align-items:center;gap:9px;font-weight:650;color:#08776f}
+.cv-host{font:13px monospace;color:#526967;margin:8px 0 24px;overflow-wrap:anywhere}
+.cv-setup form,.cv-setup fieldset,.cv-connect{display:grid;gap:16px;min-width:0}
+.cv-setup fieldset{border:0;padding:0;margin:0}
+.cv-setup label,.cv-connect label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.cv-setup input,.cv-connect input{box-sizing:border-box;width:100%;min-width:0;font:400 16px system-ui;padding:12px;border:1px solid #c7d8d6;border-radius:9px;color:#183736;background:#fff}
+.cv-setup input:focus,.cv-connect input:focus{outline:2px solid #13897f;outline-offset:1px}
+.cv-setup button{border:none;justify-content:center;border-radius:10px;background:#08776f;color:white;min-height:46px;font-size:15px;cursor:pointer}
+.cv-setup button.secondary{color:#08776f;background:#edf6f5}
+.cv-setup button:disabled{opacity:.6;cursor:wait}
+.cv-setup small,.cv-connect small{font-size:13px;color:#526967}
+.cv-setup [role=status],.cv-setup [role=alert],.cv-connect output{padding:14px;background:#edf8f4;color:#0b6355;border-radius:10px;overflow-wrap:anywhere}
+.cv-setup [role=alert]{background:#fff2ed;color:#963c19}
+.cv-connect .cv-tools{display:flex;gap:8px;flex-wrap:wrap}
+.cv-connect code{overflow-wrap:anywhere;user-select:all}
